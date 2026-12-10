@@ -284,7 +284,7 @@ public sealed class AppDelegate : NSApplicationDelegate
         {
             _openRequested = true;
         }
-        else if (_panel.IsVisible && !_panel.JustShown)
+        else if (_panel.IsOnScreen && !_panel.JustShown)
         {
             _panel.Hide();
         }

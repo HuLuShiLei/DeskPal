@@ -264,8 +264,17 @@ select:hover { background: color-mix(in srgb, var(--surface-strong), var(--text)
 .progress {
   position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
   background: color-mix(in srgb, var(--tv) 16%, transparent); pointer-events: none;
+  overflow: hidden; contain: strict;
 }
-.progress > span { display: block; height: 100%; background: var(--tv); transition: width 0.25s linear; }
+.progress > span {
+  display: block; width: 100%; height: 100%; background: var(--tv);
+  transform-origin: left; will-change: transform;
+  animation: pending-progress linear forwards;
+}
+@keyframes pending-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
 
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
