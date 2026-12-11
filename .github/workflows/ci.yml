@@ -360,14 +360,6 @@ jobs:
           security list-keychain -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           xcrun notarytool store-credentials deskpal --apple-id "$MAC_NOTARY_APPLE_ID" --password "$MAC_NOTARY_PASSWORD" --team-id "$MAC_NOTARY_TEAM_ID" --keychain "$keychain"
 
-      # Velopack 用 codesign --timestamp 签名，runner 时钟偏差过大时会报
-      # "timestamps differ by N seconds - check your system clock"（actions/runner#2996），打包前先校时。
-      - name: 同步时钟
-        run: |
-          date -u
-          sudo sntp -sS time.windows.com || sudo sntp -sS time.apple.com || echo "::warning::时钟同步失败，继续打包"
-          date -u
-
       - name: 打包
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -394,6 +386,12 @@ jobs:
             app_identity="$MAC_SIGN_APP_IDENTITY"
             sign=(--signInstallIdentity "$MAC_SIGN_INSTALL_IDENTITY" --notaryProfile deskpal)
           fi
+          # .NET 运行时自带的 dylib 带有微软的签名，Velopack 会用 codesign -f 重签。微软签名本身有问题时重签会失败，
+          # 例如 10.0.16 osx-arm64 的 libclrgc.dylib 签名时间比其安全时间戳晚 182 秒，报 "timestamps differ by 182 seconds"。
+          # 先去掉原签名，再交给 Velopack 统一签名。
+          for dylib in "$app"/Contents/MonoBundle/*.dylib; do
+            codesign --remove-signature "$dylib"
+          done
           # Velopack 在加入 UpdateMac 后签名，安装包和更新包都使用签名后的 .app。
           cp src/DeskPal.Client.Mac/Entitlements.plist "$RUNNER_TEMP/DeskPal.entitlements"
           vpk pack -u DeskPal -v "$version" -c "$channel" -p "$app" -e DeskPal --packTitle DeskPal \
