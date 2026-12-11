@@ -360,6 +360,14 @@ jobs:
           security list-keychain -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           xcrun notarytool store-credentials deskpal --apple-id "$MAC_NOTARY_APPLE_ID" --password "$MAC_NOTARY_PASSWORD" --team-id "$MAC_NOTARY_TEAM_ID" --keychain "$keychain"
 
+      # Velopack 用 codesign --timestamp 签名，runner 时钟偏差过大时会报
+      # "timestamps differ by N seconds - check your system clock"（actions/runner#2996），打包前先校时。
+      - name: 同步时钟
+        run: |
+          date -u
+          sudo sntp -sS time.windows.com || sudo sntp -sS time.apple.com || echo "::warning::时钟同步失败，继续打包"
+          date -u
+
       - name: 打包
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
