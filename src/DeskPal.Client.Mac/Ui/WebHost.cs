@@ -18,10 +18,12 @@ public sealed class WebHost : NSObject, IWKScriptMessageHandler, IWKNavigationDe
     public const string Scheme = "deskpal";
     private const string Host = "app";
     private readonly Action<string> _onMessage;
+    private readonly bool _transparent;
 
-    public WebHost(CGRect frame, string page, string? theme, Action<string> onMessage)
+    public WebHost(CGRect frame, string page, string? theme, Action<string> onMessage, bool transparent = false)
     {
         _onMessage = onMessage;
+        _transparent = transparent;
         var configuration = new WKWebViewConfiguration();
         configuration.SetUrlSchemeHandler(new BundleSchemeHandler(), Scheme);
         configuration.UserContentController.AddScriptMessageHandler(this, "deskpal");
@@ -34,8 +36,16 @@ public sealed class WebHost : NSObject, IWKScriptMessageHandler, IWKNavigationDe
             AllowsBackForwardNavigationGestures = false,
             AllowsMagnification = false,
         };
-        // No white flash before the page paints; the window behind shows the page's background color.
-        View.SetValueForKey(NSNumber.FromBoolean(false), new NSString("drawsBackground"));
+        if (transparent)
+        {
+            // Borderless rounded cards need transparency; standard windows stay opaque so WindowServer can cull them when occluded.
+            View.SetValueForKey(NSNumber.FromBoolean(false), new NSString("drawsBackground"));
+        }
+        else
+        {
+            View.UnderPageBackgroundColor = WindowChrome.BackgroundColorFor(theme);
+        }
+
         StartUrl = PageUrl(page, theme);
         View.LoadRequest(new NSUrlRequest(StartUrl));
     }
@@ -46,6 +56,14 @@ public sealed class WebHost : NSObject, IWKScriptMessageHandler, IWKNavigationDe
 
     /// <summary>The page's process ended (crash or memory pressure). The owner creates the view again.</summary>
     public event Action? ProcessTerminated;
+
+    public void ApplyTheme(string? theme)
+    {
+        if (!_transparent)
+        {
+            View.UnderPageBackgroundColor = WindowChrome.BackgroundColorFor(theme);
+        }
+    }
 
     private static bool Debug =>
 #if DEBUG

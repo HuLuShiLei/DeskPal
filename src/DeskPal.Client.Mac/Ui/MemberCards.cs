@@ -165,7 +165,7 @@ public sealed class MemberCards
             content.WantsLayer = true;
             content.Layer!.CornerRadius = 8;
             content.Layer.MasksToBounds = true;
-            _web = new WebHost(content.Bounds, "index.html?page=card", theme, OnMessage);
+            _web = new WebHost(content.Bounds, "index.html?page=card", theme, OnMessage, transparent: true);
             _web.ProcessTerminated += () => MainThread.Post(Close);
             content.AddSubview(_web.View);
             Window.OrderFrontRegardless();

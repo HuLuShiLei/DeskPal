@@ -26,6 +26,7 @@ public sealed class PanelController : IUserPrompt
     private readonly Stopwatch _loading = new();
     private readonly Dictionary<int, TaskCompletionSource<bool>> _dialogs = new();
     private NSWindow? _window;
+    private NSObject? _occlusionObserver;
     private WebHost? _web;
     private TaskCompletionSource? _ready;
     private NSTimer? _release;
@@ -36,6 +37,7 @@ public sealed class PanelController : IUserPrompt
     private int _loadAttempts;
     private long _shownAt;
     private bool _placed;
+    private bool _occluded;
 
     public PanelController(PanelBridge bridge, AppSettings settings, ILogger<PanelController> logger)
     {
@@ -57,13 +59,19 @@ public sealed class PanelController : IUserPrompt
             {
                 WindowChrome.ApplyTheme(_window, theme);
             }
+
+            _web?.ApplyTheme(theme);
         });
     }
 
     /// <summary>The page chose to quit, the same as Quit in the menu bar menu.</summary>
     public event Action? QuitRequested;
 
+    /// <summary>The panel window is open and not minimized (it may still be fully covered by other windows).</summary>
     public bool IsVisible => _window?.IsVisible == true && !_window.IsMiniaturized;
+
+    /// <summary>The panel window is open, not minimized, and at least partially visible on screen.</summary>
+    public bool IsOnScreen => IsVisible && !_occluded;
 
     public bool JustShown => Environment.TickCount64 - _shownAt < JustShownMilliseconds;
 
@@ -77,11 +85,12 @@ public sealed class PanelController : IUserPrompt
             _placed = true;
         }
 
-        if (!IsVisible)
+        if (!IsOnScreen)
         {
             _shownAt = Environment.TickCount64;
         }
 
+        _occluded = false;
         if (window.IsMiniaturized)
         {
             window.Deminiaturize(null);
@@ -89,14 +98,15 @@ public sealed class PanelController : IUserPrompt
 
         MainThread.Activate();
         window.MakeKeyAndOrderFront(null);
-        OnShown();
+        OnActive();
         _ = EnsureWebViewAsync();
     }
 
     public void Hide()
     {
+        _occluded = false;
         _window?.OrderOut(null);
-        OnHidden();
+        OnInactive();
     }
 
     public void CloseForExit()
@@ -104,6 +114,12 @@ public sealed class PanelController : IUserPrompt
         StopTimer(ref _release);
         StopTimer(ref _tick);
         StopTimer(ref _push);
+        if (_occlusionObserver is not null)
+        {
+            NSNotificationCenter.DefaultCenter.RemoveObserver(_occlusionObserver);
+            _occlusionObserver = null;
+        }
+
         DisposeWebView();
         _window?.Close();
     }
@@ -159,24 +175,70 @@ public sealed class PanelController : IUserPrompt
             Hide();
             return false;
         };
-        window.DidMiniaturize += (_, _) => OnHidden();
-        window.DidDeminiaturize += (_, _) => OnShown();
+        window.DidMiniaturize += (_, _) => OnInactive();
+        window.DidDeminiaturize += (_, _) =>
+        {
+            _occluded = false;
+            OnActive();
+            _ = EnsureWebViewAsync();
+        };
+        // Not bound as a static property on NSWindow in Microsoft.macOS.Ref 26.2; matches AppKit's NSWindow.h constant.
+        _occlusionObserver = NSNotificationCenter.DefaultCenter.AddObserver(
+            new NSString("NSWindowDidChangeOcclusionStateNotification"),
+            _ => OnOcclusionChanged(),
+            window);
         _window = window;
         return window;
     }
 
-    private void OnShown()
+    private void OnOcclusionChanged()
+    {
+        if (!MainThread.IsCurrent)
+        {
+            MainThread.Post(OnOcclusionChanged);
+            return;
+        }
+
+        if (_window is null || !IsVisible)
+        {
+            return;
+        }
+
+        var occluded = !_window.OcclusionState.HasFlag(NSWindowOcclusionState.Visible);
+        if (occluded == _occluded)
+        {
+            return;
+        }
+
+        _occluded = occluded;
+        if (occluded)
+        {
+            _logger.LogDebug("Panel window occluded");
+            OnInactive();
+        }
+        else
+        {
+            _logger.LogDebug("Panel window visible");
+            OnActive();
+            _ = EnsureWebViewAsync();
+        }
+    }
+
+    private void OnActive()
     {
         StopTimer(ref _release);
         _tick ??= NSTimer.CreateRepeatingScheduledTimer(30, _ => SchedulePush());
         SchedulePush();
     }
 
-    private void OnHidden()
+    private void OnInactive()
     {
         StopTimer(ref _tick);
-        StopTimer(ref _release);
-        _release = NSTimer.CreateScheduledTimer(ReleaseAfter.TotalSeconds, _ => ReleaseWebView());
+        StopTimer(ref _push);
+        if (_web is not null && _release is null)
+        {
+            _release = NSTimer.CreateScheduledTimer(ReleaseAfter.TotalSeconds, _ => ReleaseWebView());
+        }
     }
 
     private Task EnsureWebViewAsync()
@@ -216,7 +278,7 @@ public sealed class PanelController : IUserPrompt
         }
 
         _logger.LogWarning("Panel page did not report ready within {Seconds} s", LoadTimeout.TotalSeconds);
-        if (IsVisible)
+        if (IsOnScreen)
         {
             RestartWebView();
         }
@@ -228,6 +290,12 @@ public sealed class PanelController : IUserPrompt
 
     private void RestartWebView()
     {
+        if (!IsOnScreen)
+        {
+            DisposeWebView();
+            return;
+        }
+
         _loadAttempts++;
         DisposeWebView();
         if (_loadAttempts >= MaxLoadAttempts)
@@ -239,10 +307,7 @@ public sealed class PanelController : IUserPrompt
             return;
         }
 
-        if (IsVisible)
-        {
-            _ = EnsureWebViewAsync();
-        }
+        _ = EnsureWebViewAsync();
     }
 
     private async void OnMessage(string json)
@@ -288,7 +353,7 @@ public sealed class PanelController : IUserPrompt
 
     private void SchedulePush()
     {
-        if (IsVisible && _push is null)
+        if (IsOnScreen && _push is null)
         {
             _push = NSTimer.CreateScheduledTimer(0.2, _ =>
             {
@@ -301,7 +366,7 @@ public sealed class PanelController : IUserPrompt
     private void PushState()
     {
         StopTimer(ref _push);
-        if (_ready?.Task.IsCompleted == true && _web is not null)
+        if (IsOnScreen && _ready?.Task.IsCompleted == true && _web is not null)
         {
             _web.Post(new { type = "state", state = _bridge.BuildState() });
         }
@@ -310,7 +375,7 @@ public sealed class PanelController : IUserPrompt
     private void ReleaseWebView()
     {
         StopTimer(ref _release);
-        if (IsVisible)
+        if (IsOnScreen)
         {
             return;
         }

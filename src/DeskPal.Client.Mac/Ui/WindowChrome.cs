@@ -49,10 +49,13 @@ public static class WindowChrome
             "light" => NSAppearance.GetAppearance(NSAppearance.NameAqua),
             _ => null,
         };
-        window.BackgroundColor = Dark(theme)
-            ? NSColor.FromRgb(0x20, 0x20, 0x20)
-            : NSColor.FromRgb(0xE8, 0xEA, 0xEF);
+        window.BackgroundColor = BackgroundColorFor(theme);
     }
+
+    /// <summary>Matches <c>--bg</c> in styles.css so opaque windows and WebViews do not flash white while loading.</summary>
+    public static NSColor BackgroundColorFor(string? theme) => Dark(theme)
+        ? NSColor.FromRgb(0x20, 0x20, 0x20)
+        : NSColor.FromRgb(0xE8, 0xEA, 0xEF);
 
     public static bool Dark(string? theme) => theme switch
     {

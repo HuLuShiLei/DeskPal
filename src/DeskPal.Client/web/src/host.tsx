@@ -238,15 +238,55 @@ export function PresenceDetail({ view, tip = true }: { view: PresenceView; tip?:
   );
 }
 
-/** 从宿主给的剩余毫秒开始倒数。每次推送都重新对时。 */
-export function useCountdown(remainingMs: number) {
-  const [deadline, setDeadline] = useState(() => Date.now() + remainingMs);
-  const [now, setNow] = useState(Date.now);
+/** 从宿主给的剩余毫秒开始倒数，按整秒跳变边界调度；页面不可见时暂停，恢复可见时立即重算。 */
+export function useCountdown(remainingMs: number, resetKey?: unknown) {
+  const [state, setState] = useState(() => {
+    const now = Date.now();
+    return { deadline: now + remainingMs, now };
+  });
+
   useEffect(() => {
-    setDeadline(Date.now() + remainingMs);
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, [remainingMs]);
-  return Math.max(0, deadline - now);
+    const start = Date.now();
+    const deadline = start + remainingMs;
+    setState({ deadline, now: start });
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const clear = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    const schedule = (now: number) => {
+      clear();
+      if (document.hidden) return;
+      const left = deadline - now;
+      if (left <= 0) return;
+      // 对齐下一个整秒跳变边界（Math.ceil(left / 1000) 减 1 的时刻），加 10ms 避免定时器早醒空转。
+      const delay = (left % 1000 || 1000) + 10;
+      timer = setTimeout(() => {
+        const current = Date.now();
+        setState({ deadline, now: current });
+        schedule(current);
+      }, delay);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        clear();
+      } else {
+        const current = Date.now();
+        setState({ deadline, now: current });
+        schedule(current);
+      }
+    };
+
+    schedule(start);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clear();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [remainingMs, resetKey]);
+
+  return Math.max(0, state.deadline - state.now);
 }
