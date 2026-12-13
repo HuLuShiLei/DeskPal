@@ -79,7 +79,8 @@ public sealed class StatsSyncService(DeskPalDbContext db, TimeProvider time, IOp
 
     public async Task<ServiceResult<StatsSyncDayInfo>> UploadAsync(Guid userId, DateOnly date, UploadStatsDayRequest req)
     {
-        var user = await db.Users.SingleAsync(u => u.Id == userId);
+        var users = db.Users.AsNoTracking().Where(u => u.Id == userId);
+        var user = await users.Select(u => new { u.UserName, u.StatsSyncEnabled }).SingleAsync();
         if (!options.Value.IsAllowed(user.UserName))
         {
             return ServiceResult<StatsSyncDayInfo>.Fail(StatusCodes.Status403Forbidden, ApiErrorCodes.StatsSyncNotAllowed);
@@ -105,19 +106,32 @@ public sealed class StatsSyncService(DeskPalDbContext db, TimeProvider time, IOp
             return ServiceResult<StatsSyncDayInfo>.Fail(StatusCodes.Status400BadRequest, ApiErrorCodes.StatsSyncInvalid);
         }
 
-        var day = await db.StatsSyncDays.SingleOrDefaultAsync(d => d.UserId == userId && d.Date == date);
-        if (day is null)
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Sync may have been disabled while decoding the upload.
+        var updated = await users.Where(u => u.StatsSyncEnabled)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.StatsSyncRevision, u => u.StatsSyncRevision + 1));
+        if (updated == 0)
         {
-            day = new StatsSyncDay { UserId = userId, Date = date, Data = data };
-            db.StatsSyncDays.Add(day);
+            return ServiceResult<StatsSyncDayInfo>.Fail(StatusCodes.Status409Conflict, ApiErrorCodes.StatsSyncNotEnabled);
         }
 
-        user.StatsSyncRevision++;
-        day.Data = data;
-        day.Revision = user.StatsSyncRevision;
-        day.UpdatedAt = time.GetUtcNow();
-        await db.SaveChangesAsync();
-        return ServiceResult<StatsSyncDayInfo>.Ok(new StatsSyncDayInfo(date, day.Revision));
+        var revision = await users.Select(u => u.StatsSyncRevision).SingleAsync();
+        var now = time.GetUtcNow();
+        var overwritten = await db.StatsSyncDays.Where(d => d.UserId == userId && d.Date == date)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.Data, data)
+                .SetProperty(d => d.Revision, revision)
+                .SetProperty(d => d.UpdatedAt, now));
+        if (overwritten == 0)
+        {
+            db.StatsSyncDays.Add(new StatsSyncDay
+            {
+                UserId = userId, Date = date, Data = data, Revision = revision, UpdatedAt = now,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await tx.CommitAsync();
+        return ServiceResult<StatsSyncDayInfo>.Ok(new StatsSyncDayInfo(date, revision));
     }
 
     /// <returns>null when sync is off or the day is not stored.</returns>

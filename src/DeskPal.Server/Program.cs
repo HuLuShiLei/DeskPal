@@ -41,6 +41,7 @@ builder.Services.AddScoped<SignupInviteService>();
 builder.Services.AddScoped<StatsSyncService>();
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<PresenceStore>();
+builder.Services.AddSingleton<BuiltinRuleCache>();
 builder.Services.AddSingleton<RoomNotifier>();
 builder.Services.AddSingleton<StatsRateLimiter>();
 
@@ -93,6 +94,7 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     var rulesPath = Path.Combine(AppContext.BaseDirectory, "Features", "Rules", "builtin-rules.json");
     await BuiltinRuleSeeder.SeedAsync(db, rulesPath, app.Logger);
+    app.Services.GetRequiredService<BuiltinRuleCache>().Initialize(await BuiltinRuleSeeder.LoadAsync(db));
     var unlisted = await scope.ServiceProvider.GetRequiredService<StatsSyncService>().DisableUnlistedAsync();
     if (unlisted > 0)
     {

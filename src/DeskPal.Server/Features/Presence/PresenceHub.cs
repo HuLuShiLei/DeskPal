@@ -45,7 +45,9 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
                 };
                 store.Set(offline);
                 var peers = await rooms.GetBlockPeersAsync(roomId, userId);
-                await Clients.GroupExcept(RoomNotifier.GroupName(roomId), connections.Get(peers)).Receive(offline);
+                var group = RoomNotifier.GroupName(roomId);
+                var recipients = peers.Count == 0 ? Clients.Group(group) : Clients.GroupExcept(group, connections.Get(peers));
+                await recipients.Receive(offline);
             }
         }
 
@@ -79,7 +81,10 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
         }
 
         var peers = await rooms.GetBlockPeersAsync(stamped.RoomId, userId);
-        await Clients.GroupExcept(RoomNotifier.GroupName(stamped.RoomId), [Context.ConnectionId, .. connections.Get(peers)]).Receive(stamped);
+        IReadOnlyList<string> excluded = peers.Count == 0
+            ? [Context.ConnectionId]
+            : [Context.ConnectionId, .. connections.Get(peers)];
+        await Clients.GroupExcept(RoomNotifier.GroupName(stamped.RoomId), excluded).Receive(stamped);
     }
 
     /// <summary>Delivered only when both are members of the room and neither blocked the other. Otherwise dropped without telling the sender why.</summary>

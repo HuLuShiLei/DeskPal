@@ -1,10 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using DeskPal.Server.Common;
-using DeskPal.Server.Data;
 using DeskPal.Server.Features.Presence;
 using DeskPal.Shared.Api;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace DeskPal.Server.Features.Rules;
@@ -15,17 +13,8 @@ public static class RuleEndpoints
 
     public static void MapRuleEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/rules/builtin", async (int? version, DeskPalDbContext db) =>
-        {
-            var current = await BuiltinRuleSeeder.GetStoredVersionAsync(db);
-            if (version == current)
-            {
-                return Results.Ok(new BuiltinRulesResponse(current, null));
-            }
-
-            var rules = await db.BuiltinRules.OrderBy(r => r.Id).ToListAsync();
-            return Results.Ok(new BuiltinRulesResponse(current, rules.Select(BuiltinRuleSeeder.ToDto).ToList(), await BuiltinRuleSeeder.GetStoredFoldersAsync(db)));
-        }).RequireAuthorization();
+        app.MapGet("/api/rules/builtin", (int? version, BuiltinRuleCache cache) =>
+            Results.Ok(cache.Get(version))).RequireAuthorization();
 
         app.MapGet("/api/rules/candidates", async (HttpContext ctx, RuleCandidateService candidates, IOptions<RuleOptions> options) =>
         {

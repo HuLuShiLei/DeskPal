@@ -25,7 +25,14 @@ public static class BuiltinRuleSeeder
         return meta is null ? null : JsonSerializer.Deserialize<List<FolderRuleDto>>(meta.Value, DeskPalJson.Options);
     }
 
-    public static RuleDto ToDto(BuiltinRule rule) => new(
+    public static async Task<BuiltinRulesResponse> LoadAsync(DeskPalDbContext db)
+    {
+        var version = await GetStoredVersionAsync(db);
+        var rules = await db.BuiltinRules.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+        return new BuiltinRulesResponse(version, rules.Select(ToDto).ToList(), await GetStoredFoldersAsync(db));
+    }
+
+    private static RuleDto ToDto(BuiltinRule rule) => new(
         rule.Kind,
         rule.Pattern,
         rule.Category,
