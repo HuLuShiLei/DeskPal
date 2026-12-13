@@ -27,6 +27,8 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
         _db.Open();
         Execute("""
             PRAGMA journal_mode = WAL;
+            PRAGMA synchronous = NORMAL;
+            PRAGMA temp_store = MEMORY;
             CREATE TABLE IF NOT EXISTS Segments (
                 Id INTEGER PRIMARY KEY,
                 DeviceId TEXT NOT NULL,
@@ -78,6 +80,12 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
                 PRIMARY KEY (DeviceId, Date));
             """);
         Upgrade();
+        // Older databases gain Process and may rebuild DailyRollups during Upgrade.
+        Execute("""
+            CREATE INDEX IF NOT EXISTS IX_Segments_App_Process ON Segments (App, Process);
+            CREATE INDEX IF NOT EXISTS IX_DailyRollups_Date ON DailyRollups (Date);
+            CREATE INDEX IF NOT EXISTS IX_DailyRollups_App_Process ON DailyRollups (App, Process);
+            """);
     }
 
     /// <summary>Databases written before process and base category were kept get the new columns.</summary>
@@ -306,16 +314,41 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
         }
     }
 
+    private sealed class ReadCache(Func<string, string?> clean)
+    {
+        private readonly Dictionary<string, string?> _values = new(StringComparer.Ordinal);
+
+        public string? Get(string? raw)
+        {
+            if (raw is null)
+            {
+                return null;
+            }
+
+            if (!_values.TryGetValue(raw, out var value))
+            {
+                value = clean(raw);
+                _values.Add(raw, value);
+            }
+
+            return value;
+        }
+    }
+
     /// <summary>Segments that overlap the range, from every computer.</summary>
     public IReadOnlyList<UsageSegment> Segments(DateTimeOffset from, DateTimeOffset to)
     {
         lock (_lock)
         {
-            using var cmd = Command("SELECT StartAt, EndAt, State, Category, App, Title, Process, BaseCategory, Offset, Paused FROM Segments WHERE StartAt < $to AND EndAt > $from ORDER BY StartAt");
+            using var cmd = Command("SELECT StartAt, EndAt, State, Category, App, Title, Process, BaseCategory, Offset, Paused FROM Segments WHERE StartAt >= $minStart AND StartAt < $to AND EndAt > $from ORDER BY StartAt");
+            // Segments split at midnight. Allow a long DST day plus an hour of margin.
+            cmd.Parameters.AddWithValue("$minStart", from.ToUnixTimeMilliseconds() - 26L * 3600 * 1000);
             cmd.Parameters.AddWithValue("$from", from.ToUnixTimeMilliseconds());
             cmd.Parameters.AddWithValue("$to", to.ToUnixTimeMilliseconds());
             using var reader = cmd.ExecuteReader();
             var list = new List<UsageSegment>();
+            var apps = new ReadCache(SensitiveText.MaskHost);
+            var titles = new ReadCache(TitleText.Clean);
             while (reader.Read())
             {
                 var offset = TimeSpan.FromMinutes(reader.GetInt64(8));
@@ -324,8 +357,8 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
                     DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1)).ToOffset(offset),
                     Enum.Parse<PresenceState>(reader.GetString(2)),
                     Enum.Parse<ActivityCategory>(reader.GetString(3)),
-                    SensitiveText.MaskHost(reader.IsDBNull(4) ? null : reader.GetString(4)),
-                    TitleText.Clean(reader.IsDBNull(5) ? null : reader.GetString(5)),
+                    apps.Get(reader.IsDBNull(4) ? null : reader.GetString(4)),
+                    titles.Get(reader.IsDBNull(5) ? null : reader.GetString(5)),
                     reader.IsDBNull(6) ? null : reader.GetString(6),
                     ParseCategory(reader.IsDBNull(7) ? null : reader.GetString(7)),
                     reader.GetInt64(9) != 0));
@@ -345,7 +378,7 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
                     SELECT App, Process, (EndAt - StartAt) / 1000 AS Seconds FROM Segments WHERE App IS NOT NULL AND Process IS NOT NULL
                     UNION ALL
                     SELECT App, Process, Seconds FROM DailyRollups WHERE App <> '' AND Process <> '')
-                GROUP BY App, Process ORDER BY Total DESC
+                GROUP BY App, Process ORDER BY Total DESC, Process DESC
                 """);
             using var reader = cmd.ExecuteReader();
             var processes = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -358,6 +391,22 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
         }
     }
 
+    public string? ProcessForApp(string app)
+    {
+        lock (_lock)
+        {
+            using var cmd = Command("""
+                SELECT Process FROM (
+                    SELECT Process, (EndAt - StartAt) / 1000 AS Seconds FROM Segments WHERE App = $app AND Process IS NOT NULL
+                    UNION ALL
+                    SELECT Process, Seconds FROM DailyRollups WHERE App = $app AND App <> '' AND Process <> '')
+                GROUP BY Process ORDER BY SUM(Seconds) DESC, Process DESC LIMIT 1
+                """);
+            cmd.Parameters.AddWithValue("$app", app);
+            return cmd.ExecuteScalar() as string;
+        }
+    }
+
     public IReadOnlyList<UsageRollup> Rollups(DateOnly from, DateOnly to)
     {
         lock (_lock)
@@ -367,14 +416,16 @@ public sealed class SqliteUsageStore : IUsageWriter, IDisposable
             cmd.Parameters.AddWithValue("$to", DateText(to));
             using var reader = cmd.ExecuteReader();
             var list = new List<UsageRollup>();
+            var apps = new ReadCache(SensitiveText.MaskHost);
+            var titles = new ReadCache(TitleText.Clean);
             while (reader.Read())
             {
                 list.Add(new UsageRollup(
                     DateOnly.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture),
                     Enum.Parse<PresenceState>(reader.GetString(1)),
                     Enum.Parse<ActivityCategory>(reader.GetString(2)),
-                    SensitiveText.MaskHost(NullIfEmpty(reader.GetString(3))),
-                    TitleText.Clean(reader.GetString(4)),
+                    apps.Get(NullIfEmpty(reader.GetString(3))),
+                    titles.Get(reader.GetString(4)),
                     reader.GetInt64(5),
                     NullIfEmpty(reader.GetString(6)),
                     ParseCategory(reader.GetString(7)),

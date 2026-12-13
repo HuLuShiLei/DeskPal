@@ -26,7 +26,7 @@ public sealed class UsageService : IDisposable
     private readonly BuiltinRuleCache _builtinRules;
     private volatile UsageReclassifier _reclassifier = UsageReclassifier.None;
 
-    public UsageService(AppSettings settings, SettingsStore store, PersonalRules personalRules, BuiltinRuleCache builtinRules, ILogger<UsageService> logger)
+    public UsageService(AppSettings settings, SettingsStore store, PersonalRules personalRules, BuiltinRuleCache builtinRules, ILogger<UsageService> logger, string? directory = null)
     {
         _settings = settings;
         _store = store;
@@ -41,7 +41,7 @@ public sealed class UsageService : IDisposable
             store.Save(settings);
         }
 
-        _db = new SqliteUsageStore(Path.Combine(SettingsStore.Directory, "usage", $"{settings.UserId:N}.db"), settings.DeviceId);
+        _db = new SqliteUsageStore(Path.Combine(directory ?? SettingsStore.Directory, "usage", $"{settings.UserId:N}.db"), settings.DeviceId);
         Recorder = new UsageRecorder(_db);
         _prune = new Timer(_ => PruneViews(), null, TimeSpan.FromSeconds(30), PruneEvery);
         LoadViews();
@@ -142,10 +142,21 @@ public sealed class UsageService : IDisposable
     }
 
     /// <summary>The personal rule a ranking row would be saved against: the domain for sites, the process for apps.</summary>
-    public Func<string, StatsRuleTarget?> RuleTargets()
+    public StatsRuleTarget? RuleTarget(string app)
+    {
+        var process = _db.ProcessForApp(app);
+        var named = process is null && app.Length > 0
+            ? TargetRules().FirstOrDefault(rule => rule.Kind == RuleKind.Process && rule.Name == app)?.Pattern
+            : null;
+        return UsageRuleTargets.Resolve(app, process, named);
+    }
+
+    public Func<string, StatsRuleTarget?> RuleTargets() => UsageRuleTargets.Create(_db.ProcessesByApp(), TargetRules());
+
+    private IEnumerable<RuleDto> TargetRules()
     {
         var personal = _personalRules.Rules.OrderByDescending(r => r.UpdatedAt).Select(r => new RuleDto(r.Kind, r.Pattern, r.Category, r.Name));
-        return UsageRuleTargets.Create(_db.ProcessesByApp(), personal.Concat(_builtinRules.Load().Rules));
+        return personal.Concat(_builtinRules.Load().Rules);
     }
 
     private UsageReport Build(DateOnly from, DateOnly to, bool hidePaused = false, IReadOnlyCollection<int>? hours = null)

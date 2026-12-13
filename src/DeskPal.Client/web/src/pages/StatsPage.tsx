@@ -57,6 +57,8 @@ export function StatsPage({ state, target, onTarget }: { state: PanelState; targ
   const onHours = canPick ? (h: number[]) => setPick({ scope, hours: h }) : undefined;
 
   useEffect(() => {
+    if (detail) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
     const query = async () => {
       const id = ++latest.current;
       setLoading(true);
@@ -64,17 +66,21 @@ export function StatsPage({ state, target, onTarget }: { state: PanelState; targ
       if (id !== latest.current) return;
       setLoading(false);
       if (result.ok) {
-        setView(result.data as StatsView);
+        const next = result.data as StatsView;
+        setView(next);
+        clearInterval(timer);
+        if (userId === null && !next.canNext) timer = setInterval(() => void query(), 60_000);
         setError(null);
       } else {
         setError(result.error ?? t("stats.loadFailed"));
       }
     };
     void query();
-    // 看自己的今天时，每分钟刷新一次。
-    const timer = userId === null ? setInterval(() => void query(), 60_000) : undefined;
-    return () => clearInterval(timer);
-  }, [scale, rankBy, filter, date, userId, revision, hoursKey]);
+    return () => {
+      latest.current++;
+      clearInterval(timer);
+    };
+  }, [detail, scale, rankBy, filter, date, userId, revision, hoursKey]);
 
   useEffect(() => {
     if (!detail) {
@@ -82,6 +88,7 @@ export function StatsPage({ state, target, onTarget }: { state: PanelState; targ
       setAppError(null);
       return;
     }
+    let timer: ReturnType<typeof setInterval> | undefined;
     const query = async () => {
       const id = ++latestApp.current;
       setAppLoading(true);
@@ -89,15 +96,20 @@ export function StatsPage({ state, target, onTarget }: { state: PanelState; targ
       if (id !== latestApp.current) return;
       setAppLoading(false);
       if (result.ok) {
-        setAppView(result.data as StatsAppView);
+        const next = result.data as StatsAppView;
+        setAppView(next);
+        clearInterval(timer);
+        if (!next.canNext) timer = setInterval(() => void query(), 60_000);
         setAppError(null);
       } else {
         setAppError(result.error ?? t("stats.loadFailed"));
       }
     };
     void query();
-    const timer = setInterval(() => void query(), 60_000);
-    return () => clearInterval(timer);
+    return () => {
+      latestApp.current++;
+      clearInterval(timer);
+    };
   }, [detail, scale, date, revision]);
 
   const nav = detail ? appView : view;

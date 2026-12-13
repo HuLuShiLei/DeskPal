@@ -59,9 +59,20 @@ public sealed class MemberCards
         }
     }
 
+    private bool NeedsSync()
+    {
+        if (_pins.Users.Count == 0 && _cards.Count == 0)
+        {
+            _tick.Stop();
+            return false;
+        }
+
+        return !_closed;
+    }
+
     private void Schedule()
     {
-        if (!_closed && !_sync.IsEnabled)
+        if (NeedsSync() && !_sync.IsEnabled)
         {
             _sync.Start();
         }
@@ -70,7 +81,7 @@ public sealed class MemberCards
     private void Sync()
     {
         _sync.Stop();
-        if (_closed)
+        if (!NeedsSync())
         {
             return;
         }

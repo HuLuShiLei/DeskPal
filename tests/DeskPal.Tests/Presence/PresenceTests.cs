@@ -167,6 +167,19 @@ public class PresenceDebouncerTests
 public class TitleAndIdleTests
 {
     [Theory]
+    [InlineData("", "")]
+    [InlineData("  普通 - 标题  ", "  普通 - 标题  ")]
+    [InlineData("密码 secret １２３４５６７", "密码 secret １２３４５６７")]
+    [InlineData("密码：secret", "")]
+    [InlineData("PASSWORD : abc", "")]
+    [InlineData("主机 [abcd::ef]", "主机")]
+    [InlineData("联系 a@example.com", "联系")]
+    [InlineData("ID 1234567", "ID")]
+    [InlineData("登录 | 验证码：abcdef | 10.0.0.1 | a@b.com", "登录")]
+    public void Redaction_checks_only_required_characters(string title, string expected) =>
+        Assert.Equal(expected, SensitiveText.Redact(title));
+
+    [Theory]
     [InlineData("(12) 猫猫合集_哔哩哔哩_bilibili", "猫猫合集_哔哩哔哩_bilibili")]
     [InlineData("[3] Inbox", "Inbox")]
     [InlineData("\u200e某个群组 – (255549)", "某个群组")]

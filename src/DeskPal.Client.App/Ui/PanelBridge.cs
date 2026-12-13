@@ -181,7 +181,14 @@ public sealed class PanelBridge
         try
         {
             var result = await DispatchAsync(command);
-            RaiseChanged();
+            if (command.Type is not ("stats.query" or "stats.app" or "stats.export" or "stats.folder.choose"
+                or "room.inviteGet" or "room.inviteCopy" or "room.invite"
+                or "signupInvites.list" or "signupInvites.copy" or "signupInvites.create" or "signupInvites.revoke"
+                or "personal.export" or "logs.open" or "plugins.openFolder"))
+            {
+                RaiseChanged();
+            }
+
             return result;
         }
         catch (ApiException ex)
@@ -953,8 +960,8 @@ public sealed class PanelBridge
         var range = StatsRange.Of(scale, anchor);
         var to = range.To > today ? today : range.To;
         var title = c.OptionalString("title");
-        var (detail, targets) = await Task.Run(() => (_usage.AppDetail(range.From, to, app, title), _usage.RuleTargets()));
-        return new CommandResult(true, Data: StatsAppViewBuilder.Build(detail, app, title, scale, anchor, today, targets(app)));
+        var (detail, target) = await Task.Run(() => (_usage.AppDetail(range.From, to, app, title), _usage.RuleTarget(app)));
+        return new CommandResult(true, Data: StatsAppViewBuilder.Build(detail, app, title, scale, anchor, today, target));
     }
 
     private async Task<CommandResult> CorrectAsync(WebCommand c)
