@@ -8,6 +8,7 @@ using DeskPal.Client.Ui;
 using DeskPal.Shared.Api;
 using DeskPal.Shared.Presence;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DeskPal.Tests.Presence;
@@ -17,15 +18,43 @@ public class ClientRefreshTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("deskpal-refresh-").FullName;
     private readonly AppSettings _settings = new() { UserId = Guid.NewGuid(), DeviceId = Guid.NewGuid() };
 
-    private ServiceProvider BuildServices()
+    private ServiceCollection ClientServices()
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDeskPalClient(_settings, new SettingsStore(), new ApiClient(_settings), new ClientLogFiles(_directory), new Platform());
+        return services;
+    }
+
+    private ServiceProvider BuildServices()
+    {
+        var services = ClientServices();
         services.AddSingleton(new PersonalDataStore(_directory));
         services.AddSingleton(new BuiltinRuleCache(_directory));
         services.AddSingleton(sp => ActivatorUtilities.CreateInstance<UsageService>(sp, _directory));
         return services.BuildServiceProvider();
+    }
+
+    [Fact]
+    public async Task Default_client_registrations_resolve_stores_without_a_directory_service()
+    {
+        // UsageService opens SQLite immediately. This fixture owns a fresh user and device ID.
+        var database = Path.Combine(SettingsStore.Directory, "usage", $"{_settings.UserId:N}.db");
+        try
+        {
+            await using var services = ClientServices().BuildServiceProvider();
+            Assert.NotNull(services.GetRequiredService<BuiltinRuleCache>());
+            Assert.NotNull(services.GetRequiredService<UsageService>());
+            Assert.True(File.Exists(database));
+            var hosted = services.GetRequiredService<IEnumerable<IHostedService>>();
+            Assert.Single(hosted.OfType<UnclassifiedUsageStore>());
+        }
+        finally
+        {
+            File.Delete(database);
+            File.Delete(database + "-wal");
+            File.Delete(database + "-shm");
+        }
     }
 
     [Fact]
