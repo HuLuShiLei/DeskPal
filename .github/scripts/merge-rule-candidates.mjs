@@ -1,8 +1,9 @@
 // 把 /api/rules/candidates 的多人一致分类和多人推测一致的游戏写进 builtin-rules.json，并生成 PR 说明；
-// 只有一两个人改过的分类和没有识别的应用列在说明里，人工判断。
+// 只有一两个人改过的分类、没有识别的应用，以及中文名取不到英文名（规则库要求 names.en）的候选列在说明里，人工判断。
 // 本地试跑：node .github/scripts/merge-rule-candidates.mjs --input candidates.json
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { ruleName } from "./rule-names.mjs";
 
 const { values: opt } = parseArgs({
   options: {
@@ -32,21 +33,25 @@ const data = await loadCandidates();
 const file = JSON.parse(readFileSync(opt.rules, "utf8"));
 const applied = [];
 const skipped = [];
+const noEnglishName = "中文名取不到英文名（规则库要求 names.en），确认英文名后手动加";
 
 for (const c of data.consensus) {
+  const existing = file.rules.find((r) => r.kind === c.kind && r.pattern === c.pattern);
+  // 只改已有规则的分类时沿用它的名称；新增规则的中文名要能取到英文名。
+  const named = existing ? null : ruleName(c.name || c.pattern);
   const reason =
     c.kind !== "Process" ? "只合并应用规则" :
     browsers.has(c.pattern) ? "浏览器按网站分类，不写进程规则" :
     !builtinCategories.has(c.category) ? `内置规则库不使用「${label(c.category)}」` :
+    !existing && !named ? noEnglishName :
     null;
   if (reason) {
-    skipped.push({ ...c, reason });
+    skipped.push({ pattern: c.pattern, name: c.name, category: c.category, people: `${c.agreeing} / ${c.users}`, reason });
     continue;
   }
-  const existing = file.rules.find((r) => r.kind === c.kind && r.pattern === c.pattern);
   if (existing?.category === c.category) continue;
   if (existing) existing.category = c.category;
-  else file.rules.push({ kind: c.kind, pattern: c.pattern, category: c.category, name: c.name || c.pattern });
+  else file.rules.push({ kind: c.kind, pattern: c.pattern, category: c.category, ...named });
   applied.push({ ...c, from: existing ? c.builtin ?? null : null, added: !existing });
 }
 
@@ -55,7 +60,12 @@ const guessed = [];
 for (const g of data.guessed ?? []) {
   if (g.kind !== "Process" || browsers.has(g.pattern) || !builtinCategories.has(g.guessed)) continue;
   if (file.rules.some((r) => r.kind === g.kind && r.pattern === g.pattern)) continue;
-  file.rules.push({ kind: g.kind, pattern: g.pattern, category: g.guessed, name: g.displayName || g.pattern });
+  const named = ruleName(g.displayName || g.pattern);
+  if (!named) {
+    skipped.push({ pattern: g.pattern, name: g.displayName, category: g.guessed, people: `${g.users}（推测）`, reason: noEnglishName });
+    continue;
+  }
+  file.rules.push({ kind: g.kind, pattern: g.pattern, category: g.guessed, ...named });
   guessed.push(g);
 }
 
@@ -84,8 +94,8 @@ if (guessed.length > 0) {
   lines.push("");
 }
 if (skipped.length > 0) {
-  lines.push("### 一致但没有写入", "", "| 进程 | 名称 | 分类 | 人数 | 原因 |", "|---|---|---|---|---|");
-  for (const c of skipped) lines.push(`| \`${cell(c.pattern)}\` | ${cell(c.name)} | ${label(c.category)} | ${c.agreeing} / ${c.users} | ${c.reason} |`);
+  lines.push("### 达到门槛但没有写入（需要人工判断）", "", "| 进程 | 名称 | 分类 | 人数 | 原因 |", "|---|---|---|---|---|");
+  for (const c of skipped) lines.push(`| \`${cell(c.pattern)}\` | ${cell(c.name)} | ${label(c.category)} | ${c.people} | ${c.reason} |`);
   lines.push("");
 }
 const signals = data.signals ?? [];
