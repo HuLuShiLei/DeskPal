@@ -199,7 +199,7 @@ public static class StatsViewBuilder
             barMax,
             barMaxLabel,
             scale == StatsScale.Day
-                ? report.Timeline.Where(s => filter is null || (UsageStates.Counts(s.State) && KeyOf(s.State, s.Category) == filter)).Select(s => Span(s, zoneOffset, myOffset, range.From, today)).ToList()
+                ? report.Timeline.Where(s => filter is null || (UsageStates.Counts(s.State) && KeyOf(s.State, s.Category) == filter)).Select(s => Span(s, stateLegend, zoneOffset, myOffset, range.From, today)).ToList()
                 : [],
             Ranking(report, rankBy, legend, stateLegend, KeyOf, Shown, mine: owner is null),
             notes.Count == 0 ? null : string.Join(Strings.SentenceSeparator, notes),
@@ -427,9 +427,9 @@ public static class StatsViewBuilder
         var max = top.Count == 0 ? 1 : top[0].Seconds;
         return top.Select(r => new StatsRankItem(r.Name, r.Sub, r.Legend.Tone, Duration(r.Seconds), Math.Round((double)r.Seconds / max, 3), r.Legend.Hidden, r.Detail, r.Filter)).ToList();
     }
-    private static StatsSpanView Span(UsageSpan span, int? peerOffset, int? myOffset, DateOnly day, DateOnly today)
+    private static StatsSpanView Span(UsageSpan span, StatsLegend[] stateLegend, int? peerOffset, int? myOffset, DateOnly day, DateOnly today)
     {
-        var state = StateLegend.First(s => s.Key == StateKey(span.State, span.Category));
+        var state = stateLegend.First(s => s.Key == StateKey(span.State, span.Category));
         var (name, tone) = span.State switch
         {
             PresenceState.Away => (Strings.State_Away, "away"),

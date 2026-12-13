@@ -20,23 +20,20 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
 
     public async Task<IReadOnlyList<RoomDto>> ListForUserAsync(Guid userId)
     {
-        var roomIds = await db.RoomMembers.Where(m => m.UserId == userId).Select(m => m.RoomId).ToListAsync();
-        var rooms = await db.Rooms.Where(r => roomIds.Contains(r.Id))
-            .Include(r => r.Members).ThenInclude(m => m.User)
-            .ToListAsync();
-        var blocks = await db.RoomBlocks.Where(b => b.BlockerId == userId).ToListAsync();
-        var changed = false;
-        foreach (var room in rooms)
+        var roomIds = db.RoomMembers.Where(m => m.UserId == userId).Select(m => m.RoomId);
+        var rooms = await ProjectRooms(db.Rooms.Where(r => roomIds.Contains(r.Id))).ToListAsync();
+        var blocks = await db.RoomBlocks.AsNoTracking().Where(b => b.BlockerId == userId)
+            .Select(b => new { b.RoomId, b.BlockedId }).ToListAsync();
+        var staleIds = rooms.Where(r => r.MaxMembers != _options.MaxMembersPerRoom).Select(r => r.Id).ToList();
+        if (staleIds.Count > 0)
         {
-            changed |= ApplyMemberCap(room);
+            await db.Rooms.Where(r => staleIds.Contains(r.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.MaxMembers, _options.MaxMembersPerRoom));
         }
 
-        if (changed)
-        {
-            await db.SaveChangesAsync();
-        }
-
-        return rooms.OrderBy(r => r.CreatedAt).Select(r => ToDto(r, blocks.Where(b => b.RoomId == r.Id).Select(b => b.BlockedId))).ToList();
+        return rooms.OrderBy(r => r.CreatedAt)
+            .Select(r => ToDto(r, blocks.Where(b => b.RoomId == r.Id).Select(b => b.BlockedId), _options.MaxMembersPerRoom))
+            .ToList();
     }
 
     public async Task<ServiceResult<RoomDto>> CreateAsync(Guid userId, string? name)
@@ -154,7 +151,7 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
             return ServiceResult<RoomDto>.Fail(403, ApiErrorCodes.RoomBanned);
         }
 
-        ApplyMemberCap(room);
+        room.MaxMembers = _options.MaxMembersPerRoom;
         if (room.Members.Count >= room.MaxMembers)
         {
             return ServiceResult<RoomDto>.Fail(409, ApiErrorCodes.RoomFull, room.MaxMembers);
@@ -382,10 +379,10 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
     /// <summary>Members who must not get my presence and whose presence I must not get, whichever side blocked.</summary>
     public async Task<HashSet<Guid>> GetBlockPeersAsync(Guid roomId, Guid userId)
     {
-        var blocks = await db.RoomBlocks
+        return await db.RoomBlocks.AsNoTracking()
             .Where(b => b.RoomId == roomId && (b.BlockerId == userId || b.BlockedId == userId))
-            .ToListAsync();
-        return blocks.Select(b => b.BlockerId == userId ? b.BlockedId : b.BlockerId).ToHashSet();
+            .Select(b => b.BlockerId == userId ? b.BlockedId : b.BlockerId)
+            .ToHashSetAsync();
     }
 
     private async Task<(int Status, string Message)?> CheckBlockTargetAsync(Guid userId, Guid roomId, Guid targetUserId)
@@ -416,42 +413,38 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
 
     private static string StateOnlyPrivacy() => JsonSerializer.Serialize(PrivacyProfile.CreateStateOnly(), DeskPalJson.Options);
 
-    private bool ApplyMemberCap(Room room)
-    {
-        if (room.MaxMembers == _options.MaxMembersPerRoom)
-        {
-            return false;
-        }
+    private sealed record MemberRow(Guid UserId, string DisplayName, RoomRole Role, DateTimeOffset JoinedAt, string? PrivacyProfileJson);
+    private sealed record RoomRow(Guid Id, string Name, Guid OwnerId, int MaxMembers, DateTimeOffset CreatedAt, List<MemberRow> Members);
 
-        room.MaxMembers = _options.MaxMembersPerRoom;
-        return true;
-    }
+    private static IQueryable<RoomRow> ProjectRooms(IQueryable<Room> rooms) =>
+        rooms.AsNoTracking().Select(r => new RoomRow(r.Id, r.Name, r.OwnerId, r.MaxMembers, r.CreatedAt,
+            r.Members.Select(m => new MemberRow(m.UserId, m.User!.DisplayName, m.Role, m.JoinedAt, m.PrivacyProfileJson)).ToList()));
 
     private async Task<RoomDto?> GetDtoAsync(Guid roomId, Guid userId)
     {
-        var room = await db.Rooms.Include(r => r.Members).ThenInclude(m => m.User).SingleOrDefaultAsync(r => r.Id == roomId);
+        var room = await ProjectRooms(db.Rooms.Where(r => r.Id == roomId)).SingleOrDefaultAsync();
         if (room is null)
         {
             return null;
         }
 
-        var blocked = await db.RoomBlocks.Where(b => b.RoomId == roomId && b.BlockerId == userId).Select(b => b.BlockedId).ToListAsync();
-        return ToDto(room, blocked);
+        var blocked = await db.RoomBlocks.AsNoTracking().Where(b => b.RoomId == roomId && b.BlockerId == userId).Select(b => b.BlockedId).ToListAsync();
+        return ToDto(room, blocked, room.MaxMembers);
     }
 
     /// <param name="blocked">My blocks in this room. Blocks of members who have left stay in the database but are not listed.</param>
-    private static RoomDto ToDto(Room room, IEnumerable<Guid> blocked) => new(
+    private static RoomDto ToDto(RoomRow room, IEnumerable<Guid> blocked, int maxMembers) => new(
         room.Id,
         room.Name,
         room.OwnerId,
-        room.MaxMembers,
+        maxMembers,
         room.CreatedAt,
         room.Members
             .OrderBy(m => m.JoinedAt)
             .Select(m =>
             {
                 var privacy = ReadPrivacy(m.PrivacyProfileJson);
-                return new RoomMemberDto(m.UserId, m.User?.DisplayName ?? "", m.Role, m.JoinedAt, privacy.ShareStats, privacy.ShareStats ? privacy.StatsDays : 0);
+                return new RoomMemberDto(m.UserId, m.DisplayName, m.Role, m.JoinedAt, privacy.ShareStats, privacy.ShareStats ? privacy.StatsDays : 0);
             })
             .ToList(),
         blocked.Where(id => room.Members.Any(m => m.UserId == id)).ToList());

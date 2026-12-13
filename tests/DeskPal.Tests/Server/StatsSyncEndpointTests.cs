@@ -6,7 +6,9 @@ using DeskPal.Shared;
 using DeskPal.Shared.Api;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -19,6 +21,49 @@ public sealed class StatsSyncEndpointTests : IClassFixture<StatsSyncEndpointTest
     private readonly ServerFactory _factory;
 
     public StatsSyncEndpointTests(ServerFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Upload_updates_ciphertext_without_selecting_blobs_and_rolls_back_failed_writes()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var commands = new List<string>();
+        var options = new DbContextOptionsBuilder<DeskPalDbContext>().UseSqlite(connection)
+            .LogTo(commands.Add, [RelationalEventId.CommandExecuted]).Options;
+        await using var db = new DeskPalDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        var id = Guid.NewGuid();
+        db.Users.Add(new User
+        {
+            Id = id, UserName = "alice", DisplayName = "Alice", PasswordHash = "x",
+            StatsSyncEnabled = true, StatsSyncSettings = [1],
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var service = new StatsSyncService(db, time, Options.Create(new StatsSyncOptions { AllowedUserNames = "alice" }));
+
+        commands.Clear();
+        Assert.Equal(new StatsSyncDayInfo(Day, 1), (await service.UploadAsync(id, Day, Upload([1]))).Value);
+        db.ChangeTracker.Clear();
+        time.Now = time.Now.AddMinutes(1);
+        Assert.Equal(new StatsSyncDayInfo(Day, 2), (await service.UploadAsync(id, Day, Upload([2]))).Value);
+        var reads = commands.Where(sql => sql.Contains("SELECT")).ToList();
+        Assert.NotEmpty(reads);
+        Assert.DoesNotContain(reads, sql => sql.Contains("StatsSyncSettings") || sql.Contains("StatsSyncDays"));
+        Assert.Empty(db.ChangeTracker.Entries());
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_day BEFORE UPDATE ON StatsSyncDays
+            BEGIN SELECT RAISE(ABORT, 'write failed'); END;
+            """);
+        await Assert.ThrowsAsync<SqliteException>(() => service.UploadAsync(id, Day, Upload([3])));
+        Assert.Equal(2, await db.Users.Select(u => u.StatsSyncRevision).SingleAsync());
+        var day = await db.StatsSyncDays.SingleAsync();
+        Assert.Equal(2, day.Revision);
+        Assert.Equal(new byte[] { 2 }, day.Data);
+        Assert.Equal(time.Now, day.UpdatedAt);
+    }
 
     [Fact]
     public async Task Days_are_stored_as_sent_and_only_for_the_own_account()

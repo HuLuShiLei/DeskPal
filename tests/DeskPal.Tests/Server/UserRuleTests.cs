@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
+using DeskPal.Server.Data;
 using DeskPal.Server.Features.Rules;
 using DeskPal.Shared;
 using DeskPal.Shared.Api;
@@ -11,6 +12,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DeskPal.Tests.Server;
@@ -21,6 +23,27 @@ public sealed class UserRuleTests : IClassFixture<UserRuleTests.ServerFactory>
     private readonly ServerFactory _factory;
 
     public UserRuleTests(ServerFactory factory) => _factory = factory;
+
+    [Fact]
+    public async Task Builtin_rules_use_the_startup_snapshot_for_both_full_and_matching_versions()
+    {
+        using var factory = new ServerFactory();
+        using var http = factory.CreateClient();
+        var user = await RegisterAsync(http, "builtin");
+        Assert.NotSame(_factory.Services.GetRequiredService<BuiltinRuleCache>(), factory.Services.GetRequiredService<BuiltinRuleCache>());
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<DeskPalDbContext>();
+        await db.BuiltinRules.ExecuteDeleteAsync();
+        await db.AppMeta.ExecuteDeleteAsync();
+
+        const string path = "/api/rules/builtin";
+        var full = await SendAsync<BuiltinRulesResponse>(http, HttpMethod.Get, path, null, user.Token);
+        Assert.True(full.Version > 0);
+        Assert.NotEmpty(full.Rules!);
+        Assert.NotEmpty(full.Folders!);
+        var hit = await SendAsync<BuiltinRulesResponse>(http, HttpMethod.Get, $"{path}?version={full.Version}", null, user.Token);
+        Assert.Equal(new BuiltinRulesResponse(full.Version, null), hit);
+    }
 
     [Fact]
     public async Task Personal_rules_follow_the_account_and_stay_private()

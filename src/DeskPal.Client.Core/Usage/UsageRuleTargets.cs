@@ -21,24 +21,25 @@ public static class UsageRuleTargets
             }
         }
 
-        return app =>
+        return app => Resolve(app, processes.GetValueOrDefault(app), named.GetValueOrDefault(app));
+    }
+
+    public static StatsRuleTarget? Resolve(string app, string? process, string? namedProcess)
+    {
+        if (app == SensitiveText.IpAddressName)
         {
-            if (app == SensitiveText.IpAddressName)
-            {
-                return null;
-            }
+            return null;
+        }
 
-            var process = processes.GetValueOrDefault(app);
-            if (process is not null ? Browsers.IsBrowser(process) : UsageReclassifier.IsHost(app))
-            {
-                var host = RulePattern.NormalizeHost(app);
-                return host == app && host.Contains('.') ? new StatsRuleTarget(nameof(RuleKind.Domain), host, app) : null;
-            }
+        if (process is not null ? Browsers.IsBrowser(process) : UsageReclassifier.IsHost(app))
+        {
+            var host = RulePattern.NormalizeHost(app);
+            return host == app && host.Contains('.') ? new StatsRuleTarget(nameof(RuleKind.Domain), host, app) : null;
+        }
 
-            // An app without a description is named after its process, so the name is the last guess.
-            // Records without a process match the rule by its name, so a wrong guess still changes them.
-            var pattern = RulePattern.Normalize(RuleKind.Process, process ?? named.GetValueOrDefault(app) ?? app);
-            return pattern.Length == 0 ? null : new StatsRuleTarget(nameof(RuleKind.Process), pattern, app);
-        };
+        // An app without a description is named after its process, so the name is the last guess.
+        // Records without a process match the rule by its name, so a wrong guess still changes them.
+        var pattern = RulePattern.Normalize(RuleKind.Process, process ?? namedProcess ?? app);
+        return pattern.Length == 0 ? null : new StatsRuleTarget(nameof(RuleKind.Process), pattern, app);
     }
 }

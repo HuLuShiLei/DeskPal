@@ -2,6 +2,7 @@
 
   <!-- Windows 和 macOS 客户端共用的部分：连接、房间、状态推送、统计、同步、更新、面板命令。不依赖任何平台的界面库。 -->
   <ItemGroup>
+    <InternalsVisibleTo Include="DeskPal.Tests" />
     <ProjectReference Include="..\DeskPal.Client.Core\DeskPal.Client.Core.csproj" />
     <ProjectReference Include="..\DeskPal.Shared\DeskPal.Shared.csproj" />
   </ItemGroup>

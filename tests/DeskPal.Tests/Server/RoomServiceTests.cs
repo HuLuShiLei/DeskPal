@@ -4,6 +4,7 @@ using DeskPal.Server.Features.Rooms;
 using DeskPal.Shared.Api;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Options;
 
 namespace DeskPal.Tests.Server;
@@ -33,6 +34,35 @@ public sealed class RoomServiceTests : IDisposable
     {
         _db.Dispose();
         _connection.Dispose();
+    }
+
+    [Fact]
+    public async Task Listing_projects_members_and_blocks_and_updates_only_stale_visible_rooms()
+    {
+        var room = await CreateFullRoomAsync();
+        var unrelated = (await _rooms.CreateAsync(_carol, "Other")).Value!;
+        await _rooms.BlockAsync(_alice, room, _bob);
+        var commands = new List<string>();
+        var options = new DbContextOptionsBuilder<DeskPalDbContext>().UseSqlite(_connection)
+            .LogTo(commands.Add, [RelationalEventId.CommandExecuted]).Options;
+        await using var db = new DeskPalDbContext(options);
+        var capped = new RoomService(db, _time, Options.Create(new RoomOptions { MaxMembersPerRoom = 4 }));
+
+        var dto = Assert.Single(await capped.ListForUserAsync(_alice));
+        Assert.Equal(4, dto.MaxMembers);
+        Assert.Equal("bob", dto.Members.Single(m => m.UserId == _bob).DisplayName);
+        Assert.Equal([_bob], dto.Blocked);
+        Assert.Equal([_alice], await capped.GetBlockPeersAsync(room, _bob));
+        Assert.Empty(db.ChangeTracker.Entries());
+        Assert.DoesNotContain(commands, sql => sql.Contains("StatsSyncSettings") || sql.Contains("PasswordHash"));
+        Assert.Single(commands, sql => sql.Contains("UPDATE"));
+
+        commands.Clear();
+        await capped.ListForUserAsync(_alice);
+        Assert.DoesNotContain(commands, sql => sql.Contains("UPDATE"));
+        var limits = await _db.Rooms.AsNoTracking().ToDictionaryAsync(r => r.Id, r => r.MaxMembers);
+        Assert.Equal(4, limits[room]);
+        Assert.Equal(20, limits[unrelated.Id]);
     }
 
     [Fact]

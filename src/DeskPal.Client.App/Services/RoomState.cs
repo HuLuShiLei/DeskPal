@@ -116,10 +116,12 @@ public sealed class RoomState(
         try
         {
             var rooms = await api.GetRoomsAsync();
+            var profiles = await Task.WhenAll(rooms.Select(async room =>
+                (room.Id, Profile: ToProfile(await api.GetPrivacyAsync(room.Id)))));
             var privacy = new Dictionary<Guid, PrivacyProfile>();
-            foreach (var room in rooms)
+            foreach (var (id, profile) in profiles)
             {
-                privacy[room.Id] = ToProfile(await api.GetPrivacyAsync(room.Id));
+                privacy[id] = profile;
             }
 
             lock (_lock)

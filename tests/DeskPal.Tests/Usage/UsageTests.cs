@@ -432,6 +432,49 @@ public class UsageTests : IDisposable
     }
 
     [Fact]
+    public void Segments_match_half_open_overlap_across_midnight_and_a_long_day()
+    {
+        using var store = NewStore();
+        var from = At(0, 0);
+        var to = At(1, 0);
+        var row = new UsageSegment(from, to, PresenceState.Working, ActivityCategory.Work, "Editor", "a.md");
+        UsageSegment[] rows =
+        [
+            row with { Start = from.AddDays(-4), End = from.AddDays(-3) },
+            row with { Start = from.AddHours(-24.5), End = from.AddMinutes(30) },
+            row with { Start = from.AddHours(-2), End = from },
+            row with { Start = from.AddMinutes(-5), End = from.AddMinutes(5) },
+            row,
+            row with { Start = to, End = to.AddHours(1) },
+        ];
+        foreach (var segment in rows)
+        {
+            store.Add(segment);
+        }
+
+        Assert.Equal(rows.Where(s => s.Start < to && s.End > from), store.Segments(from, to));
+    }
+
+    [Fact]
+    public void Process_for_app_sums_segments_and_rollups_with_exact_names()
+    {
+        using var store = NewStore();
+        var row = new UsageSegment(At(9, 0), At(9, 10), PresenceState.Working, ActivityCategory.Work, "Editor", null, "combined");
+        store.Add(row with { Start = row.Start.AddDays(-30), End = row.End.AddDays(-30) });
+        store.Compact(Day, At(12, 0));
+        Assert.Equal("combined", store.ProcessForApp("Editor"));
+        store.Add(row);
+        store.Add(row with { Start = At(10, 0), End = At(10, 15), Process = "recent" });
+        store.Add(row with { Start = At(11, 0), End = At(12, 0), App = "editor", Process = "other" });
+
+        Assert.Equal("combined", store.ProcessForApp("Editor"));
+        Assert.Equal("other", store.ProcessForApp("editor"));
+        Assert.Null(store.ProcessForApp("EDITOR"));
+        store.Add(row with { Start = At(13, 0), End = At(13, 5), Process = "recent" });
+        Assert.Equal(store.ProcessesByApp()["Editor"], store.ProcessForApp("Editor"));
+    }
+
+    [Fact]
     public void Store_keeps_the_process_and_the_category_without_personal_rules()
     {
         using var store = NewStore();
@@ -847,10 +890,22 @@ public class UsageTests : IDisposable
         }
 
         // Rewritten only once; a title synced later from an older version is removed when it is read.
-        Run("UPDATE Segments SET Title = '10.0.0.1 跳板机'");
+        Run("""
+            UPDATE Segments SET App = '10.0.0.1', Title = '10.0.0.1 跳板机';
+            INSERT INTO Segments (DeviceId, StartAt, EndAt, State, Category, App, Title, Offset)
+                SELECT DeviceId, StartAt + 3600000, EndAt + 3600000, State, Category, App, Title, Offset FROM Segments;
+            UPDATE DailyRollups SET App = '10.0.0.1', Title = '密码：secret';
+            INSERT INTO DailyRollups (DeviceId, Date, State, Category, App, Title, Seconds)
+                SELECT DeviceId, '2026-11-02', State, Category, App, Title, Seconds FROM DailyRollups;
+            """);
         using (var store = new SqliteUsageStore(path, Guid.NewGuid(), Zone))
         {
-            Assert.Equal("跳板机", Assert.Single(store.Segments(At(0, 0), At(0, 0, dayOffset: 1))).Title);
+            var segments = store.Segments(At(0, 0), At(0, 0, dayOffset: 1));
+            Assert.Equal(2, segments.Count);
+            Assert.All(segments, s => Assert.Equal((SensitiveText.IpAddressName, "跳板机"), (s.App, s.Title)));
+            var rollups = store.Rollups(new(2026, 11, 1), new(2026, 11, 2));
+            Assert.Equal(2, rollups.Count);
+            Assert.All(rollups, r => Assert.Equal((SensitiveText.IpAddressName, (string?)null), (r.App, r.Title)));
         }
     }
 

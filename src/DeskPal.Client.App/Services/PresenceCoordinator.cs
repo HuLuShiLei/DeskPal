@@ -32,6 +32,12 @@ public sealed class PresenceCoordinator : BackgroundService
     private readonly HashSet<Guid> _offlined = new();
     private readonly Timer _deadline;
     private string? _loggedPresence;
+    private int _rulesVersion;
+    private (ActivitySnapshot Snapshot, int RulesVersion, bool Paused)? _inputs;
+    private LocalPresence? _actual;
+    private CorrectionTarget? _unrecognized;
+    private IReadOnlyList<UnclassifiedApp> _top = [];
+    private DateTimeOffset? _lastDeadline;
 
     public PresenceCoordinator(
         ActivityBus bus,
@@ -60,7 +66,7 @@ public sealed class PresenceCoordinator : BackgroundService
         _deadline = new Timer(_ => Evaluate());
         _rooms.RoomsReloaded += OnRoomsChangedAsync;
         _rooms.SelectionChanged += OnRoomsChangedAsync;
-        personalRules.Changed += Evaluate;
+        personalRules.Changed += OnRulesChanged;
         _hub.Connected += () => PublishActiveAsync(_debouncer.Current);
     }
 
@@ -120,19 +126,24 @@ public sealed class PresenceCoordinator : BackgroundService
         Evaluate();
     }
 
-    public void Reevaluate() => Evaluate();
+    private void OnRulesChanged()
+    {
+        lock (_lock)
+        {
+            _rulesVersion++;
+        }
+
+        Evaluate();
+    }
+
+    public void Reevaluate() => Evaluate(force: true);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var ticker = TickAsync(stoppingToken);
         await foreach (var signal in _signals.ReadAllAsync(stoppingToken))
         {
-            lock (_lock)
-            {
-                Snapshot = Snapshot.Apply(signal);
-            }
-
-            Evaluate();
+            Evaluate(signal);
         }
 
         await ticker;
@@ -147,44 +158,104 @@ public sealed class PresenceCoordinator : BackgroundService
         }
     }
 
-    private void Evaluate()
+    internal void Evaluate(ActivitySignal? signal = null, DateTimeOffset? at = null, bool force = false)
     {
         CommittedPresence? committed;
-        DateTimeOffset? deadline;
-        DateTimeOffset now;
+        bool changed;
         lock (_lock)
         {
-            Classification = _classifier.Classify(Snapshot);
+            if (signal is not null)
+            {
+                Snapshot = Snapshot.Apply(signal);
+            }
+
+            var paused = Paused;
+            var inputs = (Snapshot, _rulesVersion, paused);
             var foreground = Snapshot.Foreground;
-            var domain = foreground?.IsBrowser == true && Snapshot.BrowserDomain is { Length: > 0 } host ? RulePattern.NormalizeHost(host) : null;
-            var noTitle = _personalRules.NoTitle;
-            Local = TitleFilter.Apply(PresenceResolver.Resolve(Snapshot, Classification, _settings.Paused), noTitle, foreground?.ProcessName, domain);
-            now = DateTimeOffset.UtcNow;
-            var ready = Snapshot.Foreground is not null || Local.State != PresenceState.Other;
-            committed = ready ? _debouncer.Offer(Local, now) : null;
-            deadline = _debouncer.PendingDeadline;
-            var unrecognized = Classification.Layer is RuleLayer.Fallback or RuleLayer.Heuristic && Local.Category == Classification.Category
-                ? CorrectionTarget.From(Snapshot, Classification.AppDisplayName)
-                : null;
-            _unclassified.Record(unrecognized, now, guessed: Classification.Layer == RuleLayer.Heuristic ? Classification.Category : null);
+            changed = force || _inputs?.Paused != paused;
+            if (force || _inputs != inputs)
+            {
+                var classification = _classifier.Classify(Snapshot);
+                var domain = foreground?.IsBrowser == true && Snapshot.BrowserDomain is { Length: > 0 } host
+                    ? RulePattern.NormalizeHost(host) : null;
+                var noTitle = _personalRules.NoTitle;
+                var local = TitleFilter.Apply(PresenceResolver.Resolve(Snapshot, classification, paused), noTitle, foreground?.ProcessName, domain);
+                // The panel also derives correction fields from the foreground and domain, even while paused.
+                changed |= Classification != classification || Local != local || CorrectionChanged(_inputs?.Snapshot, Snapshot);
+                Classification = classification;
+                Local = local;
+                _unrecognized = classification.Layer is RuleLayer.Fallback or RuleLayer.Heuristic && local.Category == classification.Category
+                    ? CorrectionTarget.From(Snapshot, classification.AppDisplayName)
+                    : null;
+                // Pausing only stops sharing; the stats keep what I was actually doing.
+                _actual = paused ? TitleFilter.Apply(PresenceResolver.Resolve(Snapshot, classification, paused: false), noTitle, foreground?.ProcessName, domain) : local;
+                _inputs = inputs;
+            }
 
-            // Pausing only stops sharing; the stats keep what I was actually doing.
-            var actual = _settings.Paused ? TitleFilter.Apply(PresenceResolver.Resolve(Snapshot, Classification, paused: false), noTitle, foreground?.ProcessName, domain) : Local;
-            _usage.Recorder.Record(ready ? actual : null, now, foreground?.ProcessName, Classification.Default, Snapshot.DomainPending, _settings.Paused);
+            // Even a cache hit must advance detail throttling, browser holds and usage counters.
+            var now = at ?? DateTimeOffset.UtcNow;
+            var ready = foreground is not null || Local!.State != PresenceState.Other;
+            committed = ready ? _debouncer.Offer(Local!, now) : null;
+            _unclassified.Record(_unrecognized, now, guessed: Classification!.Layer == RuleLayer.Heuristic ? Classification.Category : null);
+            _usage.Recorder.Record(ready ? _actual : null, now, foreground?.ProcessName, Classification.Default, Snapshot.DomainPending, paused);
+
+            var top = _unclassified.Top(TimeSpan.FromMinutes(5), 5);
+            var deadline = _debouncer.PendingDeadline;
+            changed |= committed is not null || deadline != _lastDeadline || !SameTop(top, _top);
+            _top = top;
+            _lastDeadline = deadline;
+            if (deadline is { } due)
+            {
+                var delay = due - now + TimeSpan.FromMilliseconds(50);
+                _deadline.Change(delay > TimeSpan.Zero ? delay : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+            }
         }
 
-        if (deadline is { } due)
+        if (changed)
         {
-            // Commit right when the countdown on the panel ends instead of waiting for the next tick.
-            var delay = due - now + TimeSpan.FromMilliseconds(50);
-            _deadline.Change(delay > TimeSpan.Zero ? delay : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
+            LocalChanged?.Invoke();
         }
 
-        LocalChanged?.Invoke();
         if (committed is not null)
         {
             _ = PublishAsync(committed);
         }
+    }
+
+    private static bool CorrectionChanged(ActivitySnapshot? previous, ActivitySnapshot current)
+    {
+        var before = previous?.Foreground;
+        var after = current.Foreground;
+        if (before?.ProcessName != after?.ProcessName || before?.IsBrowser != after?.IsBrowser
+            || previous?.BrowserDomain != current.BrowserDomain)
+        {
+            return true;
+        }
+
+        return after is { IsBrowser: false } && before?.WindowTitle != after.WindowTitle
+            && TitleText.Clean(before?.WindowTitle) != TitleText.Clean(after.WindowTitle);
+    }
+
+    // The panel displays whole minutes. A new rank or a minute boundary requires a refresh.
+    private static bool SameTop(IReadOnlyList<UnclassifiedApp> current, IReadOnlyList<UnclassifiedApp> previous)
+    {
+        if (current.Count != previous.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < current.Count; i++)
+        {
+            var a = current[i];
+            var b = previous[i];
+            if (a.Pattern != b.Pattern || a.Kind != b.Kind || a.DisplayName != b.DisplayName
+                || (int)a.Today.TotalMinutes != (int)b.Today.TotalMinutes)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private async Task OnRoomsChangedAsync()
@@ -265,6 +336,7 @@ public sealed class PresenceCoordinator : BackgroundService
 
     public override void Dispose()
     {
+        _personalRules.Changed -= OnRulesChanged;
         _deadline.Dispose();
         base.Dispose();
     }

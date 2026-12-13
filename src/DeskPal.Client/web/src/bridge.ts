@@ -503,6 +503,9 @@ export async function createBridge(): Promise<Bridge> {
     );
   }
 
-  const { createMockTransport } = await import("./mock/mockHost");
-  return new Bridge(createMockTransport(new URLSearchParams(location.search)), true);
+  if (import.meta.env.DEV) {
+    const { createMockTransport } = await import("./mock/mockHost");
+    return new Bridge(createMockTransport(new URLSearchParams(location.search)), true);
+  }
+  throw new Error("DeskPal host unavailable");
 }

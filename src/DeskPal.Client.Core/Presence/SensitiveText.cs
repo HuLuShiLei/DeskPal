@@ -16,14 +16,32 @@ public static partial class SensitiveText
     /// <summary>The text without sensitive parts, and without the brackets and separators they leave behind. May be empty.</summary>
     public static string Redact(string text)
     {
-        var redacted = Labeled().Replace(text, "");
-        redacted = Ipv4().Replace(redacted, "");
-        redacted = Ipv6().Replace(redacted, "");
-        redacted = Email().Replace(redacted, "");
-        redacted = IdCard().Replace(redacted, "");
-        redacted = Landline().Replace(redacted, "");
-        redacted = Mobile().Replace(redacted, "");
-        redacted = Digits().Replace(redacted, LongNumber);
+        var hasDigits = text.AsSpan().ContainsAnyInRange('0', '9');
+        var hasColon = text.Contains(':');
+        var redacted = hasColon || text.Contains('：') ? Labeled().Replace(text, "") : text;
+        if (hasDigits)
+        {
+            redacted = Ipv4().Replace(redacted, "");
+        }
+
+        if (hasColon)
+        {
+            redacted = Ipv6().Replace(redacted, "");
+        }
+
+        if (text.Contains('@'))
+        {
+            redacted = Email().Replace(redacted, "");
+        }
+
+        if (hasDigits)
+        {
+            redacted = IdCard().Replace(redacted, "");
+            redacted = Landline().Replace(redacted, "");
+            redacted = Mobile().Replace(redacted, "");
+            redacted = Digits().Replace(redacted, LongNumber);
+        }
+
         return redacted == text ? text : Tidy(redacted);
     }
 

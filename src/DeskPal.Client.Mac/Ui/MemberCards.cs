@@ -62,9 +62,21 @@ public sealed class MemberCards
         _cards.Clear();
     }
 
+    private bool NeedsSync()
+    {
+        if (_pins.Users.Count == 0 && _cards.Count == 0)
+        {
+            _tick?.Invalidate();
+            _tick = null;
+            return false;
+        }
+
+        return !_closed;
+    }
+
     private void Schedule()
     {
-        if (!_closed && _sync is null)
+        if (NeedsSync() && _sync is null)
         {
             _sync = NSTimer.CreateScheduledTimer(0.2, _ =>
             {
@@ -76,7 +88,7 @@ public sealed class MemberCards
 
     private void Sync()
     {
-        if (_closed)
+        if (!NeedsSync())
         {
             return;
         }
