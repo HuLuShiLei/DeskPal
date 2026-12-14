@@ -231,8 +231,14 @@ public sealed class PresenceHubTests : IClassFixture<PresenceHubTests.ServerFact
             await carolHub.InvokeAsync(HubContract.Publish, Request(bob.UserId));
         }
 
+        // 先等放行的那几条都到，再留一点时间看有没有多出来的；只等固定时间的话，机器忙时消息还没到齐就会少数。
+        for (var i = 0; i < StatsRateLimiter.PerMinute; i++)
+        {
+            await NextAsync(bobInbox, e => e.Type == MessageTypes.StatsRequest && e.SenderId == carol.UserId);
+        }
+
         await Task.Delay(800);
-        Assert.Equal(StatsRateLimiter.PerMinute, Drain(bobInbox).Count(e => e.Type == MessageTypes.StatsRequest && e.SenderId == carol.UserId));
+        Assert.DoesNotContain(Drain(bobInbox), e => e.Type == MessageTypes.StatsRequest && e.SenderId == carol.UserId);
 
         await aliceHub.DisposeAsync();
         await bobHub.DisposeAsync();

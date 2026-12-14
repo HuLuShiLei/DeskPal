@@ -134,6 +134,10 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
     public async Task<ServiceResult<RoomDto>> JoinAsync(Guid userId, string? code)
     {
         code = code?.Trim().ToUpperInvariant() ?? "";
+
+        // Microsoft.Data.Sqlite 的事务一开始就拿写锁（BEGIN IMMEDIATE），两个人同时加入时后一个要等前一个提交，
+        // 读到的人数已经包含前一个人，不会一起通过人数检查。
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var invite = await db.RoomInvites.SingleOrDefaultAsync(i => i.Code == code);
         if (invite is null)
         {
@@ -159,6 +163,7 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
 
         room.Members.Add(new RoomMember { RoomId = room.Id, UserId = userId, Role = RoomRole.Member, JoinedAt = time.GetUtcNow(), PrivacyProfileJson = StateOnlyPrivacy() });
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return ServiceResult<RoomDto>.Ok((await GetDtoAsync(room.Id, userId))!);
     }
 

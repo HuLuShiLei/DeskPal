@@ -16,7 +16,7 @@ function openIssuePage() {
 }
 
 export function SettingsPage({ state }: { state: PanelState }) {
-  const { run, ask } = useHost();
+  const { run, ask, toast } = useHost();
   const s = state.settings;
   const [pressed, setPressed] = useState(false);
   const seen = useRef(false);
@@ -44,6 +44,47 @@ export function SettingsPage({ state }: { state: PanelState }) {
       okText: t("common.save"),
     });
     if (a.ok && a.text !== state.me.displayName) await run({ type: "me.rename", name: a.text }, t("common.renamed"));
+  };
+
+  const changePassword = async () => {
+    const title = t("settings.passwordTitle");
+    const current = await ask({
+      title,
+      message: t("settings.passwordCurrentMessage"),
+      input: { password: true, placeholder: t("settings.passwordCurrent"), minLength: 1 },
+      okText: t("sync.next"),
+    });
+    if (!current.ok) return;
+    const next = await ask({
+      title,
+      message: t("settings.passwordNewMessage"),
+      input: { password: true, placeholder: t("settings.passwordNew"), minLength: 8 },
+      okText: t("sync.next"),
+    });
+    if (!next.ok) return;
+    const again = await ask({
+      title: t("settings.passwordConfirmTitle"),
+      message: t("settings.passwordConfirmMessage"),
+      input: { password: true, placeholder: t("settings.passwordNew"), minLength: 1 },
+      okText: t("common.save"),
+    });
+    if (!again.ok) return;
+    if (again.text !== next.text) {
+      toast(t("settings.passwordMismatch"), true);
+      return;
+    }
+    await run({ type: "me.changePassword", current: current.text, next: next.text }, t("settings.passwordChanged"));
+  };
+
+  const deleteAccount = async () => {
+    const answer = await ask({
+      title: t("settings.deleteAccount"),
+      message: t("settings.deleteAccountMessage"),
+      input: { password: true, placeholder: t("login.password"), minLength: 1 },
+      okText: t("settings.deleteAccountOk"),
+      danger: true,
+    });
+    if (answer.ok) await run({ type: "me.deleteAccount", password: answer.text });
   };
 
   const logout = async () => {
@@ -89,6 +130,16 @@ export function SettingsPage({ state }: { state: PanelState }) {
           <button class="subtle danger" onClick={logout}>
             {t("settings.logout")}
           </button>
+        </div>
+        <div class="card flush">
+          <SettingRow title={t("settings.password")}>
+            <button onClick={changePassword}>{t("settings.passwordChange")}</button>
+          </SettingRow>
+          <SettingRow title={t("settings.deleteAccount")}>
+            <button class="subtle danger" onClick={deleteAccount}>
+              {t("settings.deleteAccountOk")}
+            </button>
+          </SettingRow>
         </div>
       </Section>
       <Section title={t("settings.general")}>

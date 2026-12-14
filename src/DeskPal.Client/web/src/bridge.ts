@@ -368,6 +368,8 @@ export type Command =
   | { type: "rules.set"; kind: RuleKind; pattern: string; name: string | null; category: string; keyword?: string | null }
   | { type: "rules.delete"; kind: RuleKind; pattern: string }
   | { type: "me.rename"; name: string }
+  | { type: "me.changePassword"; current: string; next: string }
+  | { type: "me.deleteAccount"; password: string }
   | { type: "settings.shareUsage"; enabled: boolean }
   | { type: "settings.autoStart"; enabled: boolean }
   | { type: "settings.topmost"; enabled: boolean }

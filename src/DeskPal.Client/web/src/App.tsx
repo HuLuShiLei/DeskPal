@@ -30,6 +30,12 @@ export function App({ bridge }: { bridge: Bridge }) {
   const askedSharing = useRef(false);
   const shownWhatsNew = useRef(false);
   const closing = useRef(false);
+  const content = useRef<HTMLElement>(null);
+
+  // 五页共用一个滚动容器，换页时回到顶部，否则新页面停在上一页滚到的位置。
+  useEffect(() => {
+    content.current?.scrollTo({ top: 0 });
+  }, [tab]);
 
   const performClose = (action: Exclude<CloseAction, "ask">) => {
     if (action === "minimize") bridge.notify({ type: "window.minimize" });
@@ -149,7 +155,7 @@ export function App({ bridge }: { bridge: Bridge }) {
               <span class={state.connection.connected ? "rail-conn ok" : "rail-conn"} title={state.connection.text} role="status" aria-label={state.connection.text} />
             )}
           </nav>
-          <main class="content">
+          <main class="content" ref={content}>
             {!state ? (
               <p class="loading">{t("common.loading")}</p>
             ) : (

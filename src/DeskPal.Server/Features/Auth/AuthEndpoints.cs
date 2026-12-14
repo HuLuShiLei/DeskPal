@@ -182,6 +182,31 @@ public static partial class AuthEndpoints
             return Results.Ok(Profile(user, "", options.Value.IsAdmin(user.UserName)));
         }).RequireAuthorization();
 
+        app.MapPut("/api/me/password", async (ChangePasswordRequest req, HttpContext ctx, AccountService accounts) =>
+        {
+            var result = await accounts.ChangePasswordAsync(ctx.User.GetUserId(), req);
+            return result.IsSuccess ? Results.NoContent() : result.ToHttp();
+        }).RequireAuthorization();
+
+        // 用 POST 而不是 DELETE：要在请求体里带密码确认。
+        app.MapPost("/api/me/delete", async (DeleteAccountRequest req, HttpContext ctx, AccountService accounts, RoomNotifier notifier, SessionCache sessions) =>
+        {
+            var userId = ctx.User.GetUserId();
+            var result = await accounts.DeleteAsync(userId, req);
+            if (!result.IsSuccess)
+            {
+                return result.ToHttp();
+            }
+
+            sessions.Remove(userId);
+            foreach (var roomId in result.Value!)
+            {
+                await notifier.MemberLeftAsync(roomId, userId);
+            }
+
+            return Results.NoContent();
+        }).RequireAuthorization();
+
         var admin = app.MapGroup("/api/admin/signup-invites").RequireAuthorization().AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;

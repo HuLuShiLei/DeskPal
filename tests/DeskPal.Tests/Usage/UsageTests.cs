@@ -886,7 +886,9 @@ public class UsageTests : IDisposable
             Assert.Equal((null, 660L), store.Rollups(new(2026, 11, 1), new(2026, 11, 1)).Select(r => (r.Title, r.Seconds)).Single());
             var json = System.Text.Json.JsonSerializer.Serialize(store.Export(At(12, 0)), DeskPal.Shared.DeskPalJson.Options);
             Assert.DoesNotContain("192.168", json);
-            Assert.DoesNotContain("456", json);
+            // 不直接断言 "456"：导出里随机生成的 ID 偶尔正好含有这三个数字。
+            Assert.DoesNotContain("123 456", json);
+            Assert.DoesNotContain("456 789", json);
         }
 
         // Rewritten only once; a title synced later from an older version is removed when it is read.
