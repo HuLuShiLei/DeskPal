@@ -14,6 +14,10 @@ public sealed record AuthResponse(string Token, Guid UserId, string UserName, st
 
 public sealed record UpdateDisplayNameRequest(string DisplayName);
 
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+public sealed record DeleteAccountRequest(string Password);
+
 public sealed record SetIdleMinutesRequest(int Minutes);
 
 /// <summary>

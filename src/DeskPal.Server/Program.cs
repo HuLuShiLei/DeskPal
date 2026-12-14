@@ -38,6 +38,7 @@ builder.Services.AddScoped<PersonalSyncService>();
 builder.Services.AddScoped<NoTitleRuleService>();
 builder.Services.AddScoped<RuleCandidateService>();
 builder.Services.AddScoped<SignupInviteService>();
+builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<StatsSyncService>();
 builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<PresenceStore>();

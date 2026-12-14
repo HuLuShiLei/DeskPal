@@ -709,6 +709,12 @@ Restart DeskPal after installing it.</value>
   <data name="ApiError_auth_notAdmin" xml:space="preserve">
     <value>Only admins can manage signup invite codes</value>
   </data>
+  <data name="ApiError_auth_currentPasswordWrong" xml:space="preserve">
+    <value>Incorrect password</value>
+  </data>
+  <data name="ApiError_auth_ownsRooms" xml:space="preserve">
+    <value>You still own rooms. Transfer or dissolve them first</value>
+  </data>
   <data name="ApiError_room_notMember" xml:space="preserve">
     <value>The room does not exist, or you are not a member</value>
   </data>

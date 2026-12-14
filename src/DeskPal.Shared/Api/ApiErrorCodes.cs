@@ -18,6 +18,12 @@ public static class ApiErrorCodes
     public const string SignupCodeInvalid = "auth.signupCodeInvalid";
     public const string SignupCodeUsed = "auth.signupCodeUsed";
     public const string NotAdmin = "auth.notAdmin";
+
+    /// <summary>The password typed to confirm a change of password or deleting the account is wrong.</summary>
+    public const string CurrentPasswordWrong = "auth.currentPasswordWrong";
+
+    /// <summary>The account still owns rooms; transfer or dissolve them before deleting the account.</summary>
+    public const string AccountOwnsRooms = "auth.ownsRooms";
     public const string IdleMinutesInvalid = "prefs.idleMinutes";
     public const string PreferencesInvalid = "prefs.invalid";
 

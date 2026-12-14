@@ -461,6 +461,8 @@ export function createMockTransport(params: URLSearchParams): Transport {
       case "plugins.action":
         return { ok: true, error: null };
       case "update.restart":
+      case "me.changePassword":
+      case "me.deleteAccount":
       case "auth.logout":
         break;
       default:

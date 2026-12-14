@@ -256,6 +256,8 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 | POST | `/api/admin/signup-invites` | 管理员生成一个注册邀请码：8 位，字母表和房间邀请码相同，不过期 |
 | DELETE | `/api/admin/signup-invites/{code}` | 管理员作废一个未使用的注册邀请码，返回 204；已使用的返回 409 `auth.signupCodeUsed`，不存在或已作废返回 404 `auth.signupCodeInvalid` |
 | PUT | `/api/me/displayName` | 修改名称（`UpdateDisplayNameRequest`，去掉首尾空格后 1 到 20 个字符，允许重名）；名称有变化时给该用户所在的每个 Room 广播 `room.memberRenamed`，没有 Room 时只发给自己的连接 |
+| PUT | `/api/me/password` | 修改密码（`ChangePasswordRequest`）：当前密码不对返回 403 `auth.currentPasswordWrong`，新密码至少 8 位。不换会话，当前登录保持有效 |
+| POST | `/api/me/delete` | 注销账号（`DeleteAccountRequest`，带密码确认）：仍是某个房间的所有者时返回 409 `auth.ownsRooms`，要先转让或解散。删除账号和服务器上属于它的全部数据（成员身份、踢出和屏蔽记录、个人数据、使用上报、同步的统计），给原来所在的每个房间广播 `room.memberLeft`。用 POST 是因为请求体里要带密码 |
 | GET | `/api/me/rules` | 我的个人分类，最近修改的在前；未开启同步到账号时返回 403 `personalSync.off`，客户端据此关闭本机开关、保留本机数据 |
 | PUT | `/api/me/rules` | 按（种类，标准化后的内容）新增或覆盖个人分类（`UpsertUserRuleRequest`），之后给自己的连接发 `rules.personalChanged` |
 | DELETE | `/api/me/rules?kind=&pattern=` | 删除一条个人分类，返回 204。上面两个写入接口在未开启同步到账号时返回 403 `personalSync.off` |

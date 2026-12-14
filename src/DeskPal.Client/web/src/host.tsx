@@ -12,8 +12,17 @@ export interface DialogOptions {
   /** 分组列表，内容多时在对话框里滚动，例如更新内容。 */
   sections?: { title: string; items: string[] }[];
   /** 和 select 一起用时显示在选项下面；placeholders 按选中的值换提示文字。 */
-  /** pin：掩码显示、只接受数字，满这么多位才能确认。 */
-  input?: { initial?: string; placeholder?: string; placeholders?: Record<string, string>; maxLength?: number; required?: boolean; pin?: number };
+  /** pin：掩码显示、只接受数字，满这么多位才能确认。password：掩码显示，原样返回不去掉首尾空格，不足 minLength 位不能确认。 */
+  input?: {
+    initial?: string;
+    placeholder?: string;
+    placeholders?: Record<string, string>;
+    maxLength?: number;
+    minLength?: number;
+    required?: boolean;
+    pin?: number;
+    password?: boolean;
+  };
   select?: { options: { value: string; name: string }[]; initial?: string; presentation?: "radio" };
   /** reveals：勾选框放在输入框前面，勾选后才显示输入框；没勾选时 text 为空。 */
   checkbox?: { label: string; initial: boolean; disabled?: boolean; reveals?: boolean };
@@ -49,9 +58,13 @@ export const HostContext = createContext<Host | null>(null);
 export const useHost = () => useContext(HostContext)!;
 
 interface PendingDialog {
+  /** 每次 ask 一个新编号，作为对话框的 key：连续两步标题相同时也重新创建，不带着上一步输入的内容。 */
+  id: number;
   options: DialogOptions;
   resolve: (answer: DialogAnswer) => void;
 }
+
+let dialogSeq = 0;
 
 export function useHostServices(bridge: Bridge) {
   const [dialogs, setDialogs] = useState<PendingDialog[]>([]);
@@ -64,7 +77,7 @@ export function useHostServices(bridge: Bridge) {
   };
 
   const ask = (options: DialogOptions) =>
-    new Promise<DialogAnswer>((resolve) => setDialogs((list) => [...list, { options, resolve }]));
+    new Promise<DialogAnswer>((resolve) => setDialogs((list) => [...list, { id: ++dialogSeq, options, resolve }]));
 
   const run = async (command: Command, success?: string) => {
     const result = await bridge.request(command);
@@ -83,7 +96,7 @@ export function useHostServices(bridge: Bridge) {
   const host: Host = { bridge, ask, toast, run };
   const overlay = (
     <>
-      {dialogs[0] && <Dialog key={dialogs[0].options.title + dialogs.length} options={dialogs[0].options} onClose={close} />}
+      {dialogs[0] && <Dialog key={dialogs[0].id} options={dialogs[0].options} onClose={close} />}
       <div class="toasts" role="status">
         {toasts.map((x) => (
           <div key={x.id} class={x.error ? "toast error" : "toast"}>
@@ -103,9 +116,12 @@ function Dialog({ options, onClose }: { options: DialogOptions; onClose: (a: Dia
   const [checked, setChecked] = useState(options.checkbox?.initial ?? false);
   const reveals = options.checkbox?.reveals === true;
   const showInput = !!options.input && (!reveals || checked);
-  const answer = (ok: boolean) => onClose({ ok, text: showInput ? text.trim() : "", selected, checked });
+  const password = options.input?.password === true;
+  const answer = (ok: boolean) => onClose({ ok, text: !showInput ? "" : password ? text : text.trim(), selected, checked });
   const pin = options.input?.pin;
-  const blocked = pin ? text.length !== pin : showInput && options.input?.required && text.trim().length === 0;
+  const blocked = pin
+    ? text.length !== pin
+    : showInput && ((options.input?.required && text.trim().length === 0) || text.length < (options.input?.minLength ?? 0));
   const form = useRef<HTMLFormElement>(null);
   const checkbox = options.checkbox && (
     <label class="check">
@@ -190,9 +206,9 @@ function Dialog({ options, onClose }: { options: DialogOptions; onClose: (a: Dia
             value={text}
             placeholder={options.input.placeholders?.[selected] ?? options.input.placeholder}
             maxLength={pin ?? options.input.maxLength}
-            type={pin ? "password" : "text"}
+            type={pin || password ? "password" : "text"}
             inputMode={pin ? "numeric" : undefined}
-            autoComplete={pin ? "off" : undefined}
+            autoComplete={pin ? "off" : password ? "new-password" : undefined}
             onInput={(e) => {
               const value = pin ? e.currentTarget.value.replace(/\D/g, "").slice(0, pin) : e.currentTarget.value;
               e.currentTarget.value = value;

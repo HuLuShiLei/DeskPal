@@ -13,6 +13,9 @@ public sealed class SessionCache
 
     public void Set(Guid userId, Guid? sessionId) => _current[userId] = sessionId;
 
+    /// <summary>Forgets a deleted account, so its tokens are checked against the database and rejected.</summary>
+    public void Remove(Guid userId) => _current.TryRemove(userId, out _);
+
     public async Task<bool> IsCurrentAsync(Guid userId, string? tokenSession, DeskPalDbContext db)
     {
         if (!_current.TryGetValue(userId, out var current))

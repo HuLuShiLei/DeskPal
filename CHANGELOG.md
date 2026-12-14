@@ -8,6 +8,12 @@
 
 ## 0.1.6
 
+- 设置页「账号」中可以修改登录密码，也可以注销账号。注销会删除服务器上此账号的全部数据，本机上的使用统计和设置保留；你是所有者的房间需要先转让所有者或解散。
+  en: You can now change your password and delete your account under Account in Settings. Deleting removes everything the server stores for the account; usage stats and settings on this computer are kept. Transfer or dissolve the rooms you own first.
+
+- 修复切换页面后，新页面停在上一页滚动到的位置的问题。
+  en: Fixed a page opening at the position the previous page was scrolled to.
+
 - 插件可以读取当前房间的成员和他们的状态，例如把成员状态显示到状态栏或别的程序里。插件只能看到名字、是否所有者、状态、类别、开始时间和系统，看不到任何人的窗口标题、媒体标题、应用名和网站；被你屏蔽的人只有名字。插件页会提示哪些插件读取房间成员。写法见插件编写指南。
   en: Plugins can now read the current room's members and their states, for example to show them in a status bar or another app. A plugin sees only names, who the owner is, states, categories, since when, and which system each member uses. It never sees anyone's window or media titles, apps, or sites, and members you blocked appear by name only. The plugins page shows which plugins read room members. See the plugin guide for how to write one.
 

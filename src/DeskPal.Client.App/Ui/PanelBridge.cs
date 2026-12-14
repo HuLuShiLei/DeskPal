@@ -835,6 +835,28 @@ public sealed class PanelBridge
 
                 return CommandResult.Success;
 
+            case "me.changePassword":
+            {
+                var next = c.String("next");
+                if (next.Length < 8)
+                {
+                    return CommandResult.Fail(Strings.ApiError_auth_passwordTooShort);
+                }
+
+                await _api.ChangePasswordAsync(c.String("current"), next);
+                return CommandResult.Success;
+            }
+
+            case "me.deleteAccount":
+                if (Logout is null)
+                {
+                    return CommandResult.Fail(Strings.Error_LogoutUnavailable);
+                }
+
+                await _api.DeleteAccountAsync(c.String("password"));
+                await Logout();
+                return CommandResult.Success;
+
             case "auth.logout":
                 if (Logout is null)
                 {

@@ -33,6 +33,12 @@ public sealed class ApiClient(AppSettings settings)
     public Task<AuthResponse> UpdateDisplayNameAsync(string displayName) =>
         SendAsync<AuthResponse>(HttpMethod.Put, "/api/me/displayName", new UpdateDisplayNameRequest(displayName));
 
+    public Task ChangePasswordAsync(string currentPassword, string newPassword) =>
+        SendAsync<object?>(HttpMethod.Put, "/api/me/password", new ChangePasswordRequest(currentPassword, newPassword));
+
+    public Task DeleteAccountAsync(string password) =>
+        SendAsync<object?>(HttpMethod.Post, "/api/me/delete", new DeleteAccountRequest(password));
+
     public Task<List<SignupInviteDto>> GetSignupInvitesAsync() => SendAsync<List<SignupInviteDto>>(HttpMethod.Get, "/api/admin/signup-invites");
 
     public Task<SignupInviteDto> CreateSignupInviteAsync() => SendAsync<SignupInviteDto>(HttpMethod.Post, "/api/admin/signup-invites", new { });
