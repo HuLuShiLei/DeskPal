@@ -216,8 +216,30 @@ public static class PanelSamples
             "0.1.2-dev.18"),
     };
 
+    /// <summary>
+    /// Local mode (「不登录使用」): what the services may still hold from the last account (rooms, viewers, admin, a pending
+    /// switch) must not show.
+    /// </summary>
+    public static PanelInput Local()
+    {
+        var local = new LocalPresence(PresenceState.Working, ActivityCategory.Work, "Visual Studio Code", "plan.md - DeskPal - Visual Studio Code");
+        return Default() with
+        {
+            LocalMode = true,
+            Connection = ConnectionStatus.Disconnected,
+            Local = local,
+            Classification = new ClassificationResult(ActivityCategory.Work, "Visual Studio Code", RuleLayer.Builtin),
+            Committed = new CommittedPresence(local, Now.AddMinutes(-25)),
+            CorrectionTarget = "Visual Studio Code",
+            CorrectionTitle = "plan.md - DeskPal - Visual Studio Code",
+            Pinned = [],
+            Settings = Settings with { IsAdmin = false, ShareUsage = null, UserName = "" },
+        };
+    }
+
     public static IReadOnlyDictionary<string, Func<PanelInput>> All { get; } = new Dictionary<string, Func<PanelInput>>
     {
+        ["local"] = Local,
         ["default"] = Default,
         ["no-room"] = NoRoom,
         ["guest"] = Guest,

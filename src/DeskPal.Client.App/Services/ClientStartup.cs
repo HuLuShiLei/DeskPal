@@ -20,6 +20,39 @@ namespace DeskPal.Client.Services;
 /// </summary>
 public static class ClientStartup
 {
+    /// <summary>
+    /// Restarts into the login page from local mode (「登录」 in Settings or on the rooms page). Local mode stays until
+    /// signing in succeeds: closing the login page quits, and the next start opens the local panel again.
+    /// </summary>
+    public const string SignInArg = "--sign-in";
+
+    /// <summary>Opens the panel without the server and the login page: local mode, unless started to sign in.</summary>
+    public static bool StartsLocal(AppSettings settings, IEnumerable<string> args) => settings.LocalMode && !args.Contains(SignInArg);
+
+    /// <summary>
+    /// 「不登录使用」: switches to the local identity. Nothing is sent and nothing typed on the login page is checked. The
+    /// copies of the last account's server-side switches are cleared so no service calls the server.
+    /// </summary>
+    public static void UseLocal(AppSettings settings, SettingsStore store) => UseLocal(settings, () => store.Save(settings));
+
+    internal static void UseLocal(AppSettings settings, Action save)
+    {
+        if (settings.UserId != AppSettings.LocalUserId)
+        {
+            settings.PreferencesUnsynced = false;
+            settings.PersonalFolder = null;
+        }
+
+        settings.LocalMode = true;
+        settings.UserId = AppSettings.LocalUserId;
+        settings.SetToken(null);
+        settings.PersonalSync = false;
+        settings.ShareUsage = null;
+        settings.IsAdmin = false;
+        settings.SignupInvitesEnabled = false;
+        save();
+    }
+
     /// <summary>Everything except the platform's official plugin and the windows.</summary>
     public static IServiceCollection AddDeskPalClient(
         this IServiceCollection s,
@@ -124,9 +157,9 @@ public static class ClientStartup
     }
 
     /// <summary>The login page is done once one of these succeeds; <c>server.info</c> only reads.</summary>
-    public static bool SignsIn(WebCommand c, CommandResult result) => result.Ok && c.Type is "auth.login" or "auth.register";
+    public static bool SignsIn(WebCommand c, CommandResult result) => result.Ok && c.Type is "auth.login" or "auth.register" or "auth.useLocal";
 
-    /// <summary>Carries out auth.login, auth.register and server.info from the login page.</summary>
+    /// <summary>Carries out auth.login, auth.register, auth.useLocal and server.info from the login page.</summary>
     /// <remarks>
     /// Once the address answers as DeskPal, the result's data carries <c>requireSignupInvite</c>, so the register form shows or
     /// hides its signup invite box. Registering on a server that requires one with the box empty is not sent.
@@ -136,6 +169,12 @@ public static class ClientStartup
         if (c.Type == "server.info")
         {
             return await ServerInfoAsync(settings, api, c.OptionalString("serverUrl"));
+        }
+
+        if (c.Type == "auth.useLocal")
+        {
+            UseLocal(settings, store);
+            return CommandResult.Success;
         }
 
         if (c.Type is not ("auth.login" or "auth.register"))
@@ -169,6 +208,8 @@ public static class ClientStartup
             var response = register
                 ? await api.RegisterAsync(new RegisterRequest(c.String("userName"), displayName, c.String("password"), data.requireSignupInvite ? signupCode : null))
                 : await api.LoginAsync(new LoginRequest(c.String("userName"), c.String("password")));
+            // Signing in leaves local mode; the records kept there stay under the local identity.
+            settings.LocalMode = false;
             if (settings.UserId != response.UserId)
             {
                 settings.PreferencesUnsynced = false;
@@ -189,6 +230,7 @@ public static class ClientStartup
             }
 
             await PreferencesSync.ApplyAsync(settings, store, api, response.Preferences);
+            store.Save(settings);
             return CommandResult.Success;
         }
         catch (ApiException ex)

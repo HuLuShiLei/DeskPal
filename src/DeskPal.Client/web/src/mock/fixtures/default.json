@@ -426,5 +426,6 @@
       "label": "标题含 · 病历"
     }
   ],
-  "signupInvites": true
+  "signupInvites": true,
+  "local": false
 }

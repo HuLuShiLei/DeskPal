@@ -131,7 +131,8 @@ export function App({ bridge }: { bridge: Bridge }) {
   }, [state]);
 
   useEffect(() => {
-    if (state && state.settings.shareUsage === null && !askedSharing.current) {
+    // 未登录时不问：设置里也没有这一项，登录后照常询问。
+    if (state && !state.local && state.settings.shareUsage === null && !askedSharing.current) {
       askedSharing.current = true;
       void askSharing(host);
     }
@@ -142,7 +143,8 @@ export function App({ bridge }: { bridge: Bridge }) {
       <div class="window">
         <div class="chrome" inert={dialogOpen}>
           <TitleBar bridge={bridge} onClose={() => void closePanel()}>
-            {state && <RoomSwitcher state={state} onManage={() => setTab("room")} />}
+            {/* 未登录时没有房间可切换，中间留空。 */}
+            {state && !state.local && <RoomSwitcher state={state} onManage={() => setTab("room")} />}
           </TitleBar>
         </div>
         <div class="body" inert={dialogOpen}>
@@ -163,7 +165,8 @@ export function App({ bridge }: { bridge: Bridge }) {
                 <span>{t(item.name)}</span>
               </button>
             ))}
-            {state && (
+            {/* 未登录不连接服务器，不存在连接状态。 */}
+            {state && !state.local && (
               <span class={state.connection.connected ? "rail-conn ok" : "rail-conn"} title={state.connection.text} role="status" aria-label={state.connection.text} />
             )}
           </nav>
@@ -172,7 +175,7 @@ export function App({ bridge }: { bridge: Bridge }) {
               <p class="loading">{t("common.loading")}</p>
             ) : (
               <>
-                {!state.connection.connected && (
+                {!state.connection.connected && !state.local && (
                   <p class="infobar warning" role="status">
                     <Icon name="warning" />
                     {state.connection.text}

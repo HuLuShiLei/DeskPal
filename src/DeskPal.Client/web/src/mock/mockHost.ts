@@ -1,5 +1,5 @@
 // 浏览器里开发用的模拟宿主。初始状态来自 C# 测试生成的 fixtures，命令的效果在这里粗略模拟。
-// 地址参数：?mock=default|no-room|guest|updated 选样例；?lang=en 用英文样例；?fail 让所有命令失败；?page=login 打开登录页；?page=card 打开第一个成员的置顶小卡片；?sync=on|pin|error|folder|unavailable 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问；?existing 让选择的文件夹里已有其他电脑的同步数据；?crowd 多加几位各种状态的成员。
+// 地址参数：?mock=default|no-room|guest|updated|local 选样例（local 是未登录的面板）；?lang=en 用英文样例；?fail 让所有命令失败；?page=login 打开登录页；?page=card 打开第一个成员的置顶小卡片；?sync=on|pin|error|folder|unavailable 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问；?existing 让选择的文件夹里已有其他电脑的同步数据；?crowd 多加几位各种状态的成员。
 // 发出的命令记在 window.__sent，方便检查。
 
 import type { CommandResult, HostMessage, MemberItem, NoTitleKind, PanelState, PrivacyLevel, SignupInviteItem, StatsAppView, StatsView, Transport } from "../bridge";
@@ -8,11 +8,13 @@ import statsViews from "./fixtures/stats.json";
 import statsApps from "./fixtures/stats-apps.json";
 import enStatsApps from "./fixtures/en/stats-apps.json";
 import guestState from "./fixtures/guest.json";
+import localState from "./fixtures/local.json";
 import noRoomState from "./fixtures/no-room.json";
 import updatedState from "./fixtures/updated.json";
 import enDefaultState from "./fixtures/en/default.json";
 import enStatsViews from "./fixtures/en/stats.json";
 import enGuestState from "./fixtures/en/guest.json";
+import enLocalState from "./fixtures/en/local.json";
 import enNoRoomState from "./fixtures/en/no-room.json";
 import enUpdatedState from "./fixtures/en/updated.json";
 
@@ -27,6 +29,7 @@ const fixtures: Record<string, PanelState> = {
   "no-room": noRoomState as PanelState,
   guest: guestState as PanelState,
   updated: updatedState as PanelState,
+  local: localState as PanelState,
 };
 
 const enFixtures: Record<string, PanelState> = {
@@ -34,6 +37,7 @@ const enFixtures: Record<string, PanelState> = {
   "no-room": enNoRoomState as PanelState,
   guest: enGuestState as PanelState,
   updated: enUpdatedState as PanelState,
+  local: enLocalState as PanelState,
 };
 
 type Incoming = { id?: number; type: string; [key: string]: unknown };
@@ -540,6 +544,14 @@ export function createMockTransport(params: URLSearchParams): Transport {
       case "plugins.refresh":
       case "plugins.openFolder":
       case "plugins.action":
+        return { ok: true, error: null };
+      // 宿主会关闭登录窗口、打开未登录的面板；这里换到 ?mock=local 看结果。
+      case "auth.useLocal":
+        setTimeout(() => location.assign(`?mock=local${english ? "&lang=en" : ""}`), 300);
+        return { ok: true, error: null };
+      // 宿主会关闭面板、重新打开登录页。
+      case "auth.signIn":
+        setTimeout(() => location.assign(`?page=login${english ? "&lang=en" : ""}`), 300);
         return { ok: true, error: null };
       case "update.restart":
       case "me.changePassword":

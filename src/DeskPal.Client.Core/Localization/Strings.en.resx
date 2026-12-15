@@ -913,4 +913,7 @@ Restart DeskPal after installing it.</value>
   <data name="Plugin_UnknownAction" xml:space="preserve">
     <value>This plugin has no such action.</value>
   </data>
+  <data name="Me_LocalName" xml:space="preserve">
+    <value>Me</value>
+  </data>
 </root>

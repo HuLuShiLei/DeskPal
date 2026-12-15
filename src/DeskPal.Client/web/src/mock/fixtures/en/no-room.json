@@ -214,5 +214,6 @@
       "label": "Title contains · 病历"
     }
   ],
-  "signupInvites": false
+  "signupInvites": false,
+  "local": false
 }

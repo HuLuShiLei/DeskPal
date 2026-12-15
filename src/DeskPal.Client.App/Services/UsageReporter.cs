@@ -22,7 +22,7 @@ public sealed class UsageReporter(ApiClient api, AppSettings settings, Unclassif
         using var timer = new PeriodicTimer(Interval);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (settings.ShareUsage != true)
+            if (settings.ShareUsage != true || settings.LocalMode)
             {
                 continue;
             }

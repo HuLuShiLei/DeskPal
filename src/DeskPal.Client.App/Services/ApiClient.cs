@@ -14,7 +14,13 @@ public sealed class ApiException(string message, int status, Exception? inner = 
     /// <summary><see cref="Status"/> when no server address is saved, so no request was sent. Not the same as <see cref="Unreachable"/>.</summary>
     public const int NoServer = -1;
 
-    /// <summary>The HTTP status, or <see cref="Unreachable"/> / <see cref="NoServer"/>.</summary>
+    /// <summary>
+    /// <see cref="Status"/> of a signed-in request made in local mode (<see cref="AppSettings.LocalMode"/>): nothing is sent.
+    /// The panel hides everything that needs the server, so this only guards against a missed call.
+    /// </summary>
+    public const int LocalMode = -2;
+
+    /// <summary>The HTTP status, or <see cref="Unreachable"/> / <see cref="NoServer"/> / <see cref="LocalMode"/>.</summary>
     public int Status { get; } = status;
 
     /// <summary>The server's <see cref="ApiErrorCodes"/> value; null when the reply had no <see cref="ApiError"/> body.</summary>
@@ -198,6 +204,12 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool auth = true)
     {
+        // Signing in or registering from the login page opened in local mode still goes out; they are not signed in.
+        if (auth && settings.LocalMode)
+        {
+            throw new ApiException(Strings.Api_Unreachable, ApiException.LocalMode);
+        }
+
         if (string.IsNullOrWhiteSpace(settings.ServerUrl))
         {
             throw new ApiException(Strings.Login_ServerRequired, ApiException.NoServer);

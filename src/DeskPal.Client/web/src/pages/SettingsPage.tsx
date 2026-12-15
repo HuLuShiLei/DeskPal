@@ -113,6 +113,21 @@ export function SettingsPage({ state }: { state: PanelState }) {
 
   return (
     <>
+      {state.local ? (
+        <Section title={t("settings.account")}>
+          {/* 未登录：状态始终在这里看得到，也是登录入口之一。没有改名、管理员标记和第二张卡片。 */}
+          <div class="card account-card">
+            <Avatar name={state.me.displayName} tone="other" />
+            <div class="row-main">
+              <p class="row-title">
+                <span class="row-name">{t("settings.signedOut")}</span>
+              </p>
+              <p class="sub">{t("settings.signedOutSub")}</p>
+            </div>
+            <button onClick={() => void run({ type: "auth.signIn" })}>{t("settings.signIn")}</button>
+          </div>
+        </Section>
+      ) : (
       <Section title={t("settings.account")}>
         <div class="card account-card">
           <Avatar name={state.me.displayName} tone={state.me.view.tone} />
@@ -150,6 +165,7 @@ export function SettingsPage({ state }: { state: PanelState }) {
           </SettingRow>
         </div>
       </Section>
+      )}
       <Section title={t("settings.general")}>
         <div class="card flush">
           <SettingRow title={t("settings.autoStart")}>
@@ -193,6 +209,8 @@ export function SettingsPage({ state }: { state: PanelState }) {
               ))}
             </select>
           </SettingRow>
+          {/* 切换等待只影响同步给房间成员的时机，未登录时隐藏。 */}
+          {!state.local && (
           <SettingRow title={t("settings.switchDelay")} hint={t("settings.switchDelayHint")}>
             <select
               aria-label={t("settings.switchDelay")}
@@ -206,6 +224,7 @@ export function SettingsPage({ state }: { state: PanelState }) {
               ))}
             </select>
           </SettingRow>
+          )}
           <SettingRow title={t("settings.language")}>
             <select aria-label={t("settings.language")} value={s.language} onChange={(e) => run({ type: "settings.language", language: e.currentTarget.value as Language })}>
               <option value="system">{t("settings.followSystem")}</option>
@@ -216,14 +235,17 @@ export function SettingsPage({ state }: { state: PanelState }) {
           {s.plugins && <PluginsEntry plugins={s.plugins} onOpen={() => openPlugins(true)} />}
         </div>
       </Section>
-      <PersonalData personal={s.personal} />
-      <Section title={t("settings.categories")}>
-        <div class="card flush">
-          <SettingRow title={t("sharing.title")} hint={t("settings.sharingHint")}>
-            <Switch checked={s.shareUsage === true} label={t("sharing.title")} onChange={sharing} />
-          </SettingRow>
-        </div>
-      </Section>
+      <PersonalData personal={s.personal} local={state.local} />
+      {/* 帮助改进默认分类要上传到服务器，未登录时隐藏整节。 */}
+      {!state.local && (
+        <Section title={t("settings.categories")}>
+          <div class="card flush">
+            <SettingRow title={t("sharing.title")} hint={t("settings.sharingHint")}>
+              <Switch checked={s.shareUsage === true} label={t("sharing.title")} onChange={sharing} />
+            </SettingRow>
+          </div>
+        </Section>
+      )}
       <Section title={t("settings.about")}>
         <div class="card flush">
           <SettingRow title={t("settings.version", { version: s.version })} description={status ?? (s.updateReady ? t("settings.downloaded") : undefined)}>
@@ -469,7 +491,8 @@ function PluginsPage({ plugins, onBack }: { plugins: PluginsView; onBack: () => 
   );
 }
 /** 个人分类、不记录标题和偏好设置除本机外保存到哪里，以及导入导出。 */
-function PersonalData({ personal }: { personal: PanelState["settings"]["personal"] }) {
+/** local：未登录，没有「同步到账号」一行。 */
+function PersonalData({ personal, local }: { personal: PanelState["settings"]["personal"]; local: boolean }) {
   const { run, ask, toast } = useHost();
   const [busy, setBusy] = useState(false);
   const accountSync = personal?.accountSync ?? false;
@@ -510,14 +533,16 @@ function PersonalData({ personal }: { personal: PanelState["settings"]["personal
   return (
     <Section title={t("personal.title")}>
       <div class="card flush">
-        <SettingRow title={t("personal.sync")} hint={t("personal.syncHint")} description={folder && !accountSync ? t("sync.folderOn") : undefined}>
-          <Switch
-            checked={accountSync}
-            label={t("personal.sync")}
-            disabled={busy || (folder !== null && !accountSync)}
-            onChange={(on) => void (on ? enable() : disable())}
-          />
-        </SettingRow>
+        {!local && (
+          <SettingRow title={t("personal.sync")} hint={t("personal.syncHint")} description={folder && !accountSync ? t("sync.folderOn") : undefined}>
+            <Switch
+              checked={accountSync}
+              label={t("personal.sync")}
+              disabled={busy || (folder !== null && !accountSync)}
+              onChange={(on) => void (on ? enable() : disable())}
+            />
+          </SettingRow>
+        )}
         <SettingRow
           title={t("folder.title")}
           hint={t("personal.folderHint")}

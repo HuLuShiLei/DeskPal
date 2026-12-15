@@ -27,6 +27,12 @@ public sealed class HubService(AppSettings settings, ILogger<HubService> logger)
 
     public void Start()
     {
+        if (settings.LocalMode)
+        {
+            logger.LogInformation("Not connecting to the hub in local mode");
+            return;
+        }
+
         _cts = new CancellationTokenSource();
         _connection = new HubConnectionBuilder()
             .WithUrl(settings.ServerUrl.TrimEnd('/') + HubContract.Path, o => o.AccessTokenProvider = () => Task.FromResult(settings.GetToken()))

@@ -5,6 +5,27 @@ import { t } from "../i18n";
 import { Avatar, categoryTone, Hint, Icon, memberTone, MoreMenu, RoomBadge, roomTone, Section, SettingRow, Switch, type MenuEntry } from "../ui";
 
 export function RoomPage({ state }: { state: PanelState }) {
+  if (state.local) return <SignInToUseRooms />;
+  return <Rooms state={state} />;
+}
+
+/** 未登录：房间页保留，只有一张登录说明卡片。 */
+function SignInToUseRooms() {
+  const { run } = useHost();
+  return (
+    <Section title={t("room.mine")}>
+      <div class="card signin-card">
+        <p class="row-title">{t("room.signInTitle")}</p>
+        <p class="sub">{t("room.signInMessage")}</p>
+        <button class="primary" onClick={() => void run({ type: "auth.signIn" })}>
+          {t("settings.signIn")}
+        </button>
+      </div>
+    </Section>
+  );
+}
+
+function Rooms({ state }: { state: PanelState }) {
   const { ask, run } = useHost();
   const room = state.rooms.find((r) => r.id === state.selectedRoomId);
 

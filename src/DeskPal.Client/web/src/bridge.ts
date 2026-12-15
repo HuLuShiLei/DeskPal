@@ -210,6 +210,11 @@ export interface PanelState {
   locale: "zh-CN" | "en";
   /** 左侧导航显示「邀请码」页：管理员，且服务器要求注册邀请码（上次登录或启动时的状态）。 */
   signupInvites: boolean;
+  /**
+   * 未登录（不登录使用，代码里叫本机模式）：不连接服务器。房间页换成登录说明卡片，设置页「账号」换成未登录卡片，
+   * 只属于账号的入口隐藏；connection 不用来显示提示条和状态点。
+   */
+  local: boolean;
 }
 
 export type Language = "system" | "zh-CN" | "en";
@@ -412,6 +417,10 @@ export type Command =
   | { type: "signupInvites.revoke"; code: string }
   | { type: "auth.register"; userName: string; password: string; displayName: string; signupCode: string; serverUrl?: string }
   | { type: "auth.logout" }
+  /** 登录页「不登录使用」：进入未登录的面板，不校验、不提交表单内容。 */
+  | { type: "auth.useLocal" }
+  /** 未登录时设置页、房间页的「登录」：宿主关闭面板、重新打开登录页，登录成功前仍是未登录。 */
+  | { type: "auth.signIn" }
   /** 登录页：这个地址（不传则用已保存的）是否要求注册邀请码，data 为 { requireSignupInvite }；不保存地址。 */
   | { type: "server.info"; serverUrl?: string };
 

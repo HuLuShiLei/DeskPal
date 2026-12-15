@@ -61,7 +61,7 @@ public sealed class PresenceCoordinator : BackgroundService
         _usage = usage;
         _personalRules = personalRules;
         _signals = bus.Subscribe();
-        var delay = SwitchDelay.Normalize(settings.SwitchDelaySeconds);
+        var delay = EffectiveDelay(settings, SwitchDelay.Normalize(settings.SwitchDelaySeconds));
         _debouncer = new PresenceDebouncer(TimeSpan.FromSeconds(delay), SwitchDelay.DetailInterval(delay));
         _deadline = new Timer(_ => Evaluate());
         _rooms.RoomsReloaded += OnRoomsChangedAsync;
@@ -105,7 +105,8 @@ public sealed class PresenceCoordinator : BackgroundService
 
     public TimeSpan StableFor => _debouncer.StableFor;
 
-    public bool Paused => _settings.Paused;
+    /// <summary>Pausing only changes what room members see, so local mode records as not paused; the saved switch stays.</summary>
+    public bool Paused => _settings.Paused && !_settings.LocalMode;
 
     public void SetPaused(bool paused)
     {
@@ -118,13 +119,20 @@ public sealed class PresenceCoordinator : BackgroundService
     {
         _settings.SwitchDelaySeconds = seconds;
         _store.Save(_settings);
+        var delay = EffectiveDelay(_settings, seconds);
         lock (_lock)
         {
-            _debouncer.Configure(TimeSpan.FromSeconds(seconds), SwitchDelay.DetailInterval(seconds));
+            _debouncer.Configure(TimeSpan.FromSeconds(delay), SwitchDelay.DetailInterval(delay));
         }
 
         Evaluate();
     }
+
+    /// <summary>
+    /// The switch delay only decides when room members see a change. Local mode has none, so the status changes at
+    /// once and shows no countdown; the saved delay is kept for after signing in.
+    /// </summary>
+    private static int EffectiveDelay(AppSettings settings, int seconds) => settings.LocalMode ? 0 : seconds;
 
     private void OnRulesChanged()
     {

@@ -57,7 +57,7 @@ public partial class App : Application
         _logs.Write("INF", "DeskPal", "Starting");
         var api = new ApiClient(settings);
         var notice = e.Args.Contains(SignedOutArg) ? Strings.Login_SignedOutElsewhere : null;
-        if (!await EnsureLoggedInAsync(settings, store, api, _logs, notice))
+        if (!ClientStartup.StartsLocal(settings, e.Args) && !await EnsureLoggedInAsync(settings, store, api, _logs, notice))
         {
             _logs.Write("INF", "DeskPal", "Stopped before the panel opened");
             _logs.Dispose();
@@ -74,6 +74,7 @@ public partial class App : Application
         var updates = services.GetRequiredService<UpdateService>();
         updates.Exit = restart => ExitAsync(applyUpdate: true, restart: restart);
         services.GetRequiredService<PanelBridge>().Logout = LogoutAsync;
+        services.GetRequiredService<PanelBridge>().SignIn = () => RestartSignedOutAsync(ClientStartup.SignInArg);
         hub.SessionEnded += OnSessionEnded;
         api.Unauthorized += OnSessionEnded;
 
@@ -81,9 +82,13 @@ public partial class App : Application
         rooms.Notify += (title, message) => Dispatcher.BeginInvoke(() => _tray.ShowNotification(title, message));
         ClientStartup.Wire(services);
         await _host.StartAsync();
-        hub.Start();
-        _ = ClientStartup.RefreshBuiltinRulesAsync(services);
-        _ = RefreshRoomsAsync(rooms);
+        // Local mode (not signed in) never reaches the server: no hub, no rooms, the bundled or cached builtin rules.
+        if (!settings.LocalMode)
+        {
+            hub.Start();
+            _ = ClientStartup.RefreshBuiltinRulesAsync(services);
+            _ = RefreshRoomsAsync(rooms);
+        }
         _updates = new CancellationTokenSource();
         _ = updates.RunPeriodicAsync(_updates.Token);
 

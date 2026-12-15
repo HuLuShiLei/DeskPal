@@ -265,5 +265,6 @@
       "label": "标题含 · 病历"
     }
   ],
-  "signupInvites": false
+  "signupInvites": false,
+  "local": false
 }
