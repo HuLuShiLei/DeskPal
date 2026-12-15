@@ -1,6 +1,6 @@
 # 离线使用（本机模式）
 
-口径已定（2026-12-15，用户在 HL-20 回复「都按推荐」），可以开始。Multica：HL-23（HL-20 第 3 阶段，排在 HL-21 服务器地址、HL-22 注册邀请码之后）。界面布局、文案、概念和操作方式以体验设计师的设计稿为准，本文的名称只是工作叫法。
+口径已定（2026-12-15，用户在 HL-20 回复「都按推荐」），可以开始。Multica：HL-23（HL-20 第 3 阶段，排在 HL-21 服务器地址、HL-22 注册邀请码之后）。界面布局、文案、概念和操作方式以体验设计师的设计稿 `docs/design/hl-23-offline-mode/` 为准（界面上叫「未登录」，入口按钮「不登录使用」），本文的名称只是工作叫法。
 
 ## 现状
 
@@ -31,13 +31,22 @@
 - 打包的内置规则库和 Server 下发的比较版本号，用较新的一份。
 - 断网补传：开启「同步到账号」时，修改先写本机并标记待上传，重连后上传；Server 上同一条（种类，内容）按修改时间较新者保留，沿用 `PersonalMerge`。补传完成前关闭「同步到账号」时，待上传的改动保留在本机，不再上传。
 
+## 按设计稿补充的细节（2026-12-15，规划师核对设计稿后补，口径不变）
+
+- 从设置页或房间页的「登录」打开登录窗口时，本机模式标记保留到登录成功为止；中途关闭登录窗口照现在退出程序，下次启动仍进入本机模式。
+- 本机模式下「暂停分享」和「切换等待」不显示：我的状态按未暂停显示和记录，不经过切换等待的防抖、不显示倒计时（`SwitchDelay` 本来就只管同步给房间，不影响统计）；保存的这两项设置不改，登录后照旧生效。
+- 本机模式不弹「帮助改进默认分类」询问。
+- 并入询问的条件：本机身份下使用统计、个人分类、不记录标题至少一类不为空，且此账号在此电脑上没记过「已询问」。选「不并入」（含 Esc）记「已询问」；选「并入」在并入成功后才记，失败不记，下次登录此账号再问。对话框正文和数量（使用统计按有记录的天数，另两类按条数）由 C# 算好放进 `PanelState`。
+- 登录后的对话框顺序：并入询问 →「帮助改进默认分类」→ 更新内容，一次一个。
+- 待上传数按（种类，内容）计，同一条改多次算一条，删除（墓碑）也算；放进 `PanelState` 给「同步到账号」一行显示，上传完成后归零。
+
 ## 验收标准
 
 - AC-1：全新安装、断网，在登录页选择本机模式，进入面板；常见应用按内置规则识别，统计页记录时长。验证：单元测试（打包规则库加载、版本比较）+ 端到端。
 - AC-2：本机模式下客户端不发起任何到 Server 的请求。验证：单元测试（本机模式下 `HubService` 不启动、`ApiClient` 不被调用）+ 端到端看日志。
 - AC-3：本机模式重启后直接进入面板，不显示登录页。验证：端到端。
 - AC-4：本机模式下联网功能的入口与设计稿一致，中英文、400px 宽度不溢出。验证：需人工看（`npm run dev` 模拟本机模式）。
-- AC-5：用过本机模式后第一次登录账号时出现询问，同一账号第二次登录不再问；选并入，统计和个人分类出现在账号下且不翻倍；选不并入，账号数据不变，退出登录回本机模式时原数据还在。验证：单元测试（合并逻辑、只问一次）+ 端到端。
+- AC-5：用过本机模式后第一次登录账号时出现询问，同一账号第二次登录不再问；选并入，统计和个人分类出现在账号下且不翻倍；选不并入，账号数据不变，退出登录回本机模式时原数据还在。验证：单元测试（合并逻辑、只问一次、并入失败不记已询问）+ 端到端。
 - AC-6：开启「同步到账号」、断网时修改个人分类和不记录标题成功并立即生效；联网后 Server 上能看到修改；两台电脑改同一条时保留较新的。验证：单元测试 + Server 集成测试。
 - AC-7：`dotnet test tests/DeskPal.Tests` 全过，三个客户端按 `AGENTS.md` 编译通过。
 
@@ -50,6 +59,8 @@
 - `src/DeskPal.Client.App/Services/PersonalRules.cs`、`src/DeskPal.Client.Core/Personal/*`：断网先存本机、补传
 - `src/DeskPal.Client.Core/Usage/SqliteUsageStore.cs`、`UsageExport.cs`：并入账号复用导入合并
 - `src/DeskPal.Client.Core/Ui/PanelState*.cs`、`PanelStateBuilder.cs`，`src/DeskPal.Client/web/src/` 登录页、各页面、`mock/`
+- 新命令（工作叫法 `auth.useLocal`、`auth.signIn`、`localData.merge` / `localData.skipMerge`）：`src/DeskPal.Client.App/Ui/PanelBridge.cs`，登录窗口 `src/DeskPal.Client/Ui/LoginWindow.cs`、`src/DeskPal.Client.Mac/Ui/LoginController.cs`、`src/DeskPal.Client.Linux/Ui/LoginController.cs`
+- 对话框顺序：`src/DeskPal.Client/web/src/App.tsx`（现在「更新内容」和「帮助改进默认分类」各自弹出）
 - `src/DeskPal.Client.Core/Localization/Strings*.resx`
 - 文档：`docs/architecture.md`、`docs/known-issues.md`（删掉断网改规则失败一条）、`CHANGELOG.md`
 
