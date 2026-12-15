@@ -144,6 +144,15 @@
   <data name="Lasted_For" xml:space="preserve">
     <value>已持续 {0}</value>
   </data>
+  <data name="LastSeen_JustNow" xml:space="preserve">
+    <value>刚刚在线</value>
+  </data>
+  <data name="LastSeen_Ago" xml:space="preserve">
+    <value>{0}前在线</value>
+  </data>
+  <data name="Me_SeenAs" xml:space="preserve">
+    <value>房间成员看到「{0}」</value>
+  </data>
   <data name="Day_Today" xml:space="preserve">
     <value>今天</value>
   </data>

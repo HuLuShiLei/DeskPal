@@ -78,7 +78,7 @@ public sealed class PresenceCoordinator : BackgroundService
     private volatile SharedPresence? _shared;
 
     /// <summary>
-    /// The last snapshot sent to the room I am in, as its members see it (after <see cref="PrivacyFilter.Apply"/>);
+    /// The last snapshot sent to the room I am in, as its members see it (after <see cref="PrivacyFilter.ForRoom"/>);
     /// null before anything was sent. Plugins that read the room get this as my state. Written inside the publish
     /// gate and read from other threads; one reference, so a reader never sees a room id with another room's state.
     /// </summary>
@@ -293,7 +293,7 @@ public sealed class PresenceCoordinator : BackgroundService
             }
 
             LogPresence(committed);
-            var snapshot = PrivacyFilter.Apply(committed, _rooms.GetPrivacy(selected.Value)) with { Client = ClientKinds.Current };
+            var snapshot = PrivacyFilter.ForRoom(committed, _rooms.GetPrivacy(selected.Value)) with { Client = ClientKinds.Current };
             var shared = new SharedPresence(selected.Value, snapshot);
             if (_shared != shared)
             {
@@ -341,11 +341,9 @@ public sealed class PresenceCoordinator : BackgroundService
         base.Dispose();
     }
 
+    /// <summary>The server records the time and tells the room I went offline; it ignores rooms I was not in.</summary>
     private Task<bool> PublishOfflineAsync(Guid roomId) =>
-        _hub.TryPublishAsync(Envelope.Create(
-            MessageTypes.PresenceUpdate,
-            roomId,
-            PresenceSnapshot.Offline(DateTimeOffset.UtcNow)));
+        _hub.TryPublishAsync(Envelope.Create(MessageTypes.PresenceLeave, roomId, new { }));
 }
 
 /// <summary>What I sent to a room, as its members see it.</summary>

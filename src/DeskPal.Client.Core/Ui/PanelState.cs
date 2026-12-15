@@ -38,6 +38,7 @@ public sealed record ConnectionView(bool Connected, string Text);
 /// <param name="Meta">How long the current status has lasted.</param>
 /// <param name="Full">My own category, app and title without the privacy filter. Shown only to me on hover; null when there is no category.</param>
 /// <param name="Client">This computer's client, one of <see cref="ClientKinds"/>.</param>
+/// <param name="SeenAs">While sharing is paused in a room: what its members see instead (away). null otherwise.</param>
 public sealed record MeView(
     string DisplayName,
     PresenceView View,
@@ -48,7 +49,8 @@ public sealed record MeView(
     string? Meta = null,
     string? Full = null,
     Guid UserId = default,
-    string? Client = null);
+    string? Client = null,
+    string? SeenAs = null);
 
 /// <param name="RemainingMs">Time left when the state was built. The page counts down from here.</param>
 /// <param name="TotalSeconds">The full stable interval, for the progress bar.</param>

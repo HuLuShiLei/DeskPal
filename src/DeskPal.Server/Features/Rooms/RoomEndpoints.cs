@@ -54,7 +54,7 @@ public static class RoomEndpoints
             if (result.IsSuccess)
             {
                 var roomId = result.Value!.Id;
-                await notifier.MemberJoinedAsync(roomId, userId, await rooms.GetBlockPeersAsync(roomId, userId));
+                await notifier.MemberJoinedAsync(roomId, userId, await rooms.GetBlockPeersAsync(roomId, userId), await rooms.GetLastSeenForAsync(roomId, userId));
             }
 
             return result.ToHttp();
@@ -84,10 +84,10 @@ public static class RoomEndpoints
             return result.ToHttp();
         });
 
-        group.MapPost("/{roomId:guid}/blocks", async (Guid roomId, BlockMemberRequest req, HttpContext ctx, RoomService rooms, RoomNotifier notifier, TimeProvider time) =>
+        group.MapPost("/{roomId:guid}/blocks", async (Guid roomId, BlockMemberRequest req, HttpContext ctx, RoomService rooms, RoomNotifier notifier, PresenceStore store) =>
         {
             var userId = ctx.User.GetUserId();
-            var result = await rooms.BlockAsync(userId, roomId, req.UserId);
+            var result = await rooms.BlockAsync(userId, roomId, req.UserId, store.IsInRoom(userId, roomId));
             if (!result.IsSuccess)
             {
                 return result.ToHttp();
@@ -95,7 +95,8 @@ public static class RoomEndpoints
 
             if (result.Value)
             {
-                await notifier.BlockedAsync(roomId, userId, req.UserId, time.GetUtcNow());
+                var seen = await rooms.GetLastSeenForAsync(roomId, req.UserId);
+                await notifier.BlockedAsync(roomId, userId, req.UserId, seen.TryGetValue(userId, out var at) ? at : null);
             }
 
             return Results.NoContent();
@@ -113,7 +114,9 @@ public static class RoomEndpoints
             if (result.Value)
             {
                 var stillBlocked = (await rooms.GetBlockPeersAsync(roomId, me)).Contains(userId);
-                await notifier.UnblockedAsync(roomId, me, userId, stillBlocked);
+                DateTimeOffset? Seen(Dictionary<Guid, DateTimeOffset> times, Guid id) => times.TryGetValue(id, out var at) ? at : null;
+                await notifier.UnblockedAsync(roomId, me, userId, stillBlocked,
+                    Seen(await rooms.GetLastSeenForAsync(roomId, userId), me), Seen(await rooms.GetLastSeenForAsync(roomId, me), userId));
             }
 
             return Results.NoContent();

@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { MemberItem, PanelState, PrivacyLevel, RoomItem } from "../bridge";
 import { useHost } from "../host";
 import { t } from "../i18n";
-import { Avatar, categoryTone, Icon, memberTone, MoreMenu, RoomBadge, roomTone, Section, SettingRow, Switch, type MenuEntry } from "../ui";
+import { Avatar, categoryTone, Hint, Icon, memberTone, MoreMenu, RoomBadge, roomTone, Section, SettingRow, Switch, type MenuEntry } from "../ui";
 
 export function RoomPage({ state }: { state: PanelState }) {
   const { ask, run } = useHost();
@@ -310,9 +310,17 @@ function Privacy({ state, room }: { state: PanelState; room: RoomItem }) {
   };
 
   return (
-    <Section title={t("privacy.title")} label={t("privacy.title")}>
+    <Section
+      title={
+        <>
+          {t("privacy.title")}
+          <Hint text={t("privacy.noteHint")} />
+        </>
+      }
+      label={t("privacy.title")}
+    >
       <div class="card flush">
-        <p class="card-note">{t("privacy.note", { name: room.name }) + t("privacy.redacted")}</p>
+        <p class="card-note">{t("privacy.noteShort", { name: room.name })}</p>
         {privacy.rows.map((r) => (
           <div key={r.category} class="setting-row">
             <span class={`status-dot tv-${categoryTone(r.category)}`} aria-hidden="true" />
@@ -353,7 +361,7 @@ function Privacy({ state, room }: { state: PanelState; room: RoomItem }) {
           </SettingRow>
         )}
         {privacy.shareStats && (
-          <SettingRow title={t("privacy.paused")} hint={t("privacy.pausedHint")}>
+          <SettingRow title={t("privacy.paused")} hint={t("privacy.pausedHintAway")}>
             <Switch checked={privacy.sharePausedStats} label={t("privacy.paused")} onChange={(v) => void sharePaused(v)} />
           </SettingRow>
         )}

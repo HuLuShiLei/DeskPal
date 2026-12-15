@@ -144,6 +144,15 @@
   <data name="Lasted_For" xml:space="preserve">
     <value>For {0}</value>
   </data>
+  <data name="LastSeen_JustNow" xml:space="preserve">
+    <value>Last seen just now</value>
+  </data>
+  <data name="LastSeen_Ago" xml:space="preserve">
+    <value>Last seen {0} ago</value>
+  </data>
+  <data name="Me_SeenAs" xml:space="preserve">
+    <value>Members see &quot;{0}&quot;</value>
+  </data>
   <data name="Day_Today" xml:space="preserve">
     <value>Today</value>
   </data>

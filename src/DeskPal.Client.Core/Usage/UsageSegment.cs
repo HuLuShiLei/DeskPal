@@ -34,12 +34,15 @@ public static class UsageStates
     public static bool Counts(PresenceState state) =>
         state is not (PresenceState.Away or PresenceState.Locked or PresenceState.Paused or PresenceState.Offline);
 
-    /// <summary>What a room sees of a stretch recorded while sharing was paused, when it does not see what was done.</summary>
+    /// <summary>
+    /// What a room sees of a stretch recorded while sharing was paused, when it does not see what was done: away, the
+    /// same as real away time, so the room cannot tell sharing was paused.
+    /// </summary>
     public static UsageSegment HidePaused(UsageSegment segment) => segment.Paused
-        ? new UsageSegment(segment.Start, segment.End, PresenceState.Paused, ActivityCategory.None, null, null, Paused: true)
+        ? new UsageSegment(segment.Start, segment.End, PresenceState.Away, ActivityCategory.None, null, null)
         : segment;
 
     public static UsageRollup HidePaused(UsageRollup rollup) => rollup.Paused
-        ? new UsageRollup(rollup.Date, PresenceState.Paused, ActivityCategory.None, null, null, rollup.Seconds, Paused: true)
+        ? new UsageRollup(rollup.Date, PresenceState.Away, ActivityCategory.None, null, null, rollup.Seconds)
         : rollup;
 }
