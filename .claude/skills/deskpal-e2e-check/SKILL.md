@@ -76,6 +76,8 @@ $H client-settings
 
 Windows 上另外记下 `%LOCALAPPDATA%\DeskPal\WebView2` 是否已经存在（安装版也用这个目录），第 6 步据此决定删不删。
 
+Linux 上可以完全不碰用户的 `~/.config/DeskPal`：本步和第 5、6 步的命令前都设 `XDG_CONFIG_HOME`、`XDG_DATA_HOME`、`XDG_CACHE_HOME` 指向 `.local/tmp/e2e/xdg/` 下的目录（.NET 和 WebKitGTK 都按它们找目录），`client-settings` 和 `restore-settings` 就只在临时目录里移动。
+
 ## 5. B：启动客户端并验证
 
 | 平台 | 启动 | 前提 |
@@ -83,6 +85,8 @@ Windows 上另外记下 `%LOCALAPPDATA%\DeskPal\WebView2` 是否已经存在（�
 | Windows | `dotnet run --project src/DeskPal.Client` | 不是 Velopack 安装版，不会检查更新 |
 | macOS | `dotnet run --project src/DeskPal.Client.Mac -r osx-arm64` | 「隐私与安全性 → 辅助功能」允许它，否则读不到标题和网址 |
 | Linux | `dotnet run --project src/DeskPal.Client.Linux` | 桌面会话，GTK 4、WebKitGTK 6.0；GNOME Wayland 要装 DeskPal 的 GNOME 扩展才有当前窗口 |
+
+Linux 上操作和读取界面：Debug 构建开了 WebKit 开发者选项，启动时加 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9334`（只对这个测试进程生效），之后连 `ws://127.0.0.1:9334/socket/1/1/WebPage` 走 WebKit 检查器协议读 DOM、截图，发命令用 `window.webkit.messageHandlers.deskpal.postMessage(JSON.stringify({id, type: ...}))`（例如 `room.select`、`window.quit`）。直接运行 `dotnet src/DeskPal.Client.Linux/bin/Debug/net10.0/DeskPal.dll` 才能拿到准确的进程号。没装 DeskPal 的 GNOME 扩展时拿不到前台窗口，客户端只在暂停分享、暂离、锁屏时发状态，测房间切换可以先打开「暂停分享」。
 
 同时在后台跑模拟成员（例如 `$H member bob 150 video`），读它的输出，并截图看客户端界面：
 
