@@ -183,7 +183,8 @@ export interface PanelState {
     /** 新状态保持这么多秒不变后才同步给房间成员；0 立即同步。只影响推送，不影响使用统计。 */
     switchDelaySeconds: number;
     /** 个人数据（个人分类、不记录标题、偏好设置）除本机外还保存在哪里。同步到账号和同步文件夹只能开启一种。 */
-    personal: { accountSync: boolean; folder: string | null; folderUnavailable: boolean } | null;
+    /** pending：开启同步到账号时尚未上传的修改（宿主写好的整句，例如「3 项修改尚未上传，连接服务器后自动上传」），没有时为 null。 */
+    personal: { accountSync: boolean; folder: string | null; folderUnavailable: boolean; pending?: string | null } | null;
     /** 插件列表（像 mod 列表一样有先后）：当前窗口、网站、暂离、锁屏、媒体各取最上面一个开启的插件提供的。 */
     plugins?: PluginsView | null;
     /** 当前账号所在的服务器（规范化后的完整地址），只读；悬停显示。 */

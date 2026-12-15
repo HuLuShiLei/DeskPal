@@ -939,4 +939,10 @@ You'll be asked once for this account. To merge later, export them while signed 
   <data name="LocalMerge_FailedNoReason" xml:space="preserve">
     <value>Couldn't merge signed-out records. You'll be asked again the next time you sign in to this account.</value>
   </data>
+  <data name="Personal_PendingUpload" xml:space="preserve">
+    <value>{0} changes waiting to upload when connected to the server</value>
+  </data>
+  <data name="Personal_PendingUploadOne" xml:space="preserve">
+    <value>1 change waiting to upload when connected to the server</value>
+  </data>
 </root>

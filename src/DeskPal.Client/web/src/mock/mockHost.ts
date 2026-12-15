@@ -113,6 +113,14 @@ export function createMockTransport(params: URLSearchParams): Transport {
   sortMembers();
   const personalSample = params.get("personal");
   if (personalSample === "account") state.settings.personal = { accountSync: true, folder: null, folderUnavailable: false };
+  // ?personal=pending：开启同步到账号，3 项修改尚未上传；配合 ?mock=guest（未连接服务器）看顶部提示条。
+  else if (personalSample === "pending")
+    state.settings.personal = {
+      accountSync: true,
+      folder: null,
+      folderUnavailable: false,
+      pending: L("3 项修改尚未上传，连接服务器后自动上传", "3 changes waiting to upload when connected to the server"),
+    };
   else if (personalSample === "folder" || personalSample === "unavailable")
     state.settings.personal = { accountSync: false, folder: folderPath, folderUnavailable: personalSample === "unavailable" };
   // 已保存的服务器地址。默认没有（全新安装）；&server=saved：https 地址；&server=http：局域网的 http 地址；&server=long：很长的地址（看单行省略）。

@@ -213,7 +213,8 @@
     "personal": {
       "accountSync": false,
       "folder": null,
-      "folderUnavailable": false
+      "folderUnavailable": false,
+      "pending": null
     },
     "plugins": {
       "items": [

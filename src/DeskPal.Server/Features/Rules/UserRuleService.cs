@@ -36,7 +36,15 @@ public sealed class UserRuleService(DeskPalDbContext db, TimeProvider time, Pers
             return ServiceResult<UserRuleDto>.Fail(400, error);
         }
 
+        // A change uploaded later carries its own time; one changed since on another computer is kept.
+        var now = time.GetUtcNow();
+        var at = req.UpdatedAt is { } changed && changed < now ? changed : now;
         var rule = await db.UserRules.SingleOrDefaultAsync(r => r.UserId == userId && r.Kind == req.Kind && r.Pattern == pattern);
+        if (rule is not null && req.UpdatedAt is not null && rule.UpdatedAt >= at)
+        {
+            return ServiceResult<UserRuleDto>.Ok(ToDto(rule));
+        }
+
         if (rule is null)
         {
             if (await db.UserRules.CountAsync(r => r.UserId == userId) >= MaxRulesPerUser)
@@ -50,13 +58,14 @@ public sealed class UserRuleService(DeskPalDbContext db, TimeProvider time, Pers
 
         rule.Category = req.Category;
         rule.Name = PersonalLimits.CleanName(req.Name);
-        rule.UpdatedAt = time.GetUtcNow();
+        rule.UpdatedAt = at;
         await db.SaveChangesAsync();
         return ServiceResult<UserRuleDto>.Ok(ToDto(rule));
     }
 
-    /// <returns>False when there was no such rule.</returns>
-    public async Task<ServiceResult<bool>> DeleteAsync(Guid userId, RuleKind kind, string pattern)
+    /// <param name="deletedAt">For a deletion uploaded later: a rule changed after this time is kept. null: delete in any case.</param>
+    /// <returns>False when there was no such rule, or it was kept.</returns>
+    public async Task<ServiceResult<bool>> DeleteAsync(Guid userId, RuleKind kind, string pattern, DateTimeOffset? deletedAt = null)
     {
         if (!await personal.IsOnAsync(userId))
         {
@@ -64,8 +73,13 @@ public sealed class UserRuleService(DeskPalDbContext db, TimeProvider time, Pers
         }
 
         var normalized = RulePattern.Normalize(kind, pattern);
-        var deleted = await db.UserRules.Where(r => r.UserId == userId && r.Kind == kind && r.Pattern == normalized).ExecuteDeleteAsync();
-        return ServiceResult<bool>.Ok(deleted > 0);
+        // Compared in memory: SQLite cannot compare DateTimeOffset values in a query.
+        var matches = (await db.UserRules.Where(r => r.UserId == userId && r.Kind == kind && r.Pattern == normalized).ToListAsync())
+            .Where(r => deletedAt is null || r.UpdatedAt <= deletedAt)
+            .ToList();
+        db.UserRules.RemoveRange(matches);
+        await db.SaveChangesAsync();
+        return ServiceResult<bool>.Ok(matches.Count > 0);
     }
 
     private static UserRuleDto ToDto(UserRule r) => new(r.Kind, r.Pattern, r.Category, r.Name, r.UpdatedAt);

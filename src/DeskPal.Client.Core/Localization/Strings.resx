@@ -939,4 +939,10 @@
   <data name="LocalMerge_FailedNoReason" xml:space="preserve">
     <value>无法并入未登录时的记录。下次登录此账号时将再次询问。</value>
   </data>
+  <data name="Personal_PendingUpload" xml:space="preserve">
+    <value>{0} 项修改尚未上传，连接服务器后自动上传</value>
+  </data>
+  <data name="Personal_PendingUploadOne" xml:space="preserve">
+    <value>1 项修改尚未上传，连接服务器后自动上传</value>
+  </data>
 </root>

@@ -534,7 +534,11 @@ function PersonalData({ personal, local }: { personal: PanelState["settings"]["p
     <Section title={t("personal.title")}>
       <div class="card flush">
         {!local && (
-          <SettingRow title={t("personal.sync")} hint={t("personal.syncHint")} description={folder && !accountSync ? t("sync.folderOn") : undefined}>
+          <SettingRow
+            title={t("personal.sync")}
+            hint={t("personal.syncHint")}
+            description={(accountSync && personal?.pending) || (folder && !accountSync ? t("sync.folderOn") : undefined)}
+          >
             <Switch
               checked={accountSync}
               label={t("personal.sync")}

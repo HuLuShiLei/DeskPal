@@ -128,15 +128,16 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
 
     public Task<UserRuleDto> UpsertMyRuleAsync(UpsertUserRuleRequest req) => SendAsync<UserRuleDto>(HttpMethod.Put, "/api/me/rules", req);
 
-    public Task DeleteMyRuleAsync(RuleKind kind, string pattern) =>
-        SendAsync<object?>(HttpMethod.Delete, $"/api/me/rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}");
+    /// <param name="deletedAt">For a deletion uploaded later, see <see cref="UpsertUserRuleRequest.UpdatedAt"/>.</param>
+    public Task DeleteMyRuleAsync(RuleKind kind, string pattern, DateTimeOffset? deletedAt = null) =>
+        SendAsync<object?>(HttpMethod.Delete, $"/api/me/rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}{At(deletedAt)}");
 
     public Task<List<NoTitleRuleDto>> GetMyNoTitleRulesAsync() => SendAsync<List<NoTitleRuleDto>>(HttpMethod.Get, "/api/me/no-title-rules");
 
     public Task<NoTitleRuleDto> UpsertMyNoTitleRuleAsync(UpsertNoTitleRuleRequest req) => SendAsync<NoTitleRuleDto>(HttpMethod.Put, "/api/me/no-title-rules", req);
 
-    public Task DeleteMyNoTitleRuleAsync(NoTitleKind kind, string pattern) =>
-        SendAsync<object?>(HttpMethod.Delete, $"/api/me/no-title-rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}");
+    public Task DeleteMyNoTitleRuleAsync(NoTitleKind kind, string pattern, DateTimeOffset? deletedAt = null) =>
+        SendAsync<object?>(HttpMethod.Delete, $"/api/me/no-title-rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}{At(deletedAt)}");
 
     public Task<PersonalDataDto> EnablePersonalSyncAsync(PersonalDataDto local) => SendAsync<PersonalDataDto>(HttpMethod.Post, "/api/me/personal-sync", local);
 
@@ -199,6 +200,9 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
             return (ServerProbe.NotDeskPal, null);
         }
     }
+
+    private static string At(DateTimeOffset? deletedAt) =>
+        deletedAt is { } at ? "&deletedAt=" + Uri.EscapeDataString(at.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)) : "";
 
     private static string DayPath(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 

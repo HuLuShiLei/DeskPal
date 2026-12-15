@@ -10,7 +10,8 @@ public sealed record NoTitleRuleDto(NoTitleKind Kind, string Pattern, DateTimeOf
     public NoTitleRule Rule => new(Kind, Pattern);
 }
 
-public sealed record UpsertNoTitleRuleRequest(NoTitleKind Kind, string Pattern);
+/// <param name="UpdatedAt">As in <see cref="UpsertUserRuleRequest"/>: set for a change uploaded later; the newer one is kept.</param>
+public sealed record UpsertNoTitleRuleRequest(NoTitleKind Kind, string Pattern, DateTimeOffset? UpdatedAt = null);
 
 /// <summary>
 /// Personal rules, no-title rules, away time and preferences. Sent when account sync is turned on, and answered with what

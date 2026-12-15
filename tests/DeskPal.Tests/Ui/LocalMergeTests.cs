@@ -170,7 +170,10 @@ public sealed class LocalMergeTests : IDisposable
     {
         SeedLocal();
         _settings.PersonalSync = true;
-        await using var services = Services(_ => throw new HttpRequestException("offline"));
+        await using var services = Services(_ => new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest)
+        {
+            Content = new StringContent("""{"code":"rule.invalid"}""", System.Text.Encoding.UTF8, "application/json"),
+        });
         var merge = services.GetRequiredService<LocalMergeService>();
         services.GetRequiredService<PersonalRules>().Load();
 
@@ -180,6 +183,24 @@ public sealed class LocalMergeTests : IDisposable
         Assert.StartsWith(Strings.LocalMerge_Failed[..Strings.LocalMerge_Failed.IndexOf('{')], error);
         Assert.DoesNotContain(_account, _settings.LocalMergeAsked);
         Assert.True(LocalMergeService.ShouldLook(_settings));
+    }
+
+    [Fact]
+    public async Task Merging_while_the_server_cannot_be_reached_waits_to_upload()
+    {
+        SeedLocal();
+        _settings.PersonalSync = true;
+        await using var services = Services(_ => throw new HttpRequestException("offline"));
+        var merge = services.GetRequiredService<LocalMergeService>();
+        var rules = services.GetRequiredService<PersonalRules>();
+        rules.Load();
+
+        Assert.Null(await merge.MergeAsync());
+
+        Assert.Equal(2, rules.Rules.Count);
+        Assert.Single(rules.NoTitleItems);
+        Assert.Equal(3, rules.PendingCount);
+        Assert.Contains(_account, _settings.LocalMergeAsked);
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);

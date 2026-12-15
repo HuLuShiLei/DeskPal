@@ -191,4 +191,10 @@ public sealed record PluginNote(string Key, string? Text = null, string Tone = "
 /// <param name="AccountSync">Synced with the account on the server.</param>
 /// <param name="Folder">The sync folder, when on. Off while account sync is on.</param>
 /// <param name="FolderUnavailable">The folder is set but cannot be reached right now.</param>
-public sealed record PersonalView(bool AccountSync, string? Folder = null, bool FolderUnavailable = false);
+/// <param name="Pending">With account sync on: how many changes wait to be uploaded, shown under 「同步到账号」; null when none.</param>
+public sealed record PersonalView(bool AccountSync, string? Folder = null, bool FolderUnavailable = false, string? Pending = null)
+{
+    /// <summary>The <see cref="Pending"/> text for <paramref name="count"/> waiting changes.</summary>
+    public static string? PendingText(bool accountSync, int count) =>
+        !accountSync || count <= 0 ? null : count == 1 ? Strings.Personal_PendingUploadOne : UiLanguage.Format(Strings.Personal_PendingUpload, count);
+}

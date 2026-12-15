@@ -169,7 +169,7 @@ public sealed class PanelBridge
             _settings.IsAdmin,
             AccountIdle.Normalize(_settings.IdleMinutes),
             SwitchDelay.Normalize(_settings.SwitchDelaySeconds),
-            new PersonalView(_personal.AccountSync, _personal.Folder, _personal.FolderUnavailable),
+            new PersonalView(_personal.AccountSync, _personal.Folder, _personal.FolderUnavailable, PersonalView.PendingText(_personal.AccountSync, _personalRules.PendingCount)),
             _provider?.View,
             ServerAddress.Normalize(_settings.ServerUrl) ?? _settings.ServerUrl,
             ServerAddress.Shown(_settings.ServerUrl)),

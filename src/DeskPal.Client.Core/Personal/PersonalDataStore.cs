@@ -39,5 +39,49 @@ public sealed class PersonalDataStore(string directory)
         }
     }
 
+    /// <summary>
+    /// Keys (<see cref="PersonalData.Key(UserRuleDto)"/>) of the changes made while account sync was on but the server
+    /// could not be reached, waiting to be uploaded. Empty when nothing waits.
+    /// </summary>
+    public IReadOnlyList<string> LoadPending(Guid userId)
+    {
+        lock (_lock)
+        {
+            var path = PendingPathOf(userId);
+            try
+            {
+                return File.Exists(path) ? JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path), DeskPalJson.Options)?.Where(k => k is not null).Distinct().ToList() ?? [] : [];
+            }
+            catch (JsonException)
+            {
+                return [];
+            }
+        }
+    }
+
+    public void SavePending(Guid userId, IReadOnlyCollection<string> keys)
+    {
+        lock (_lock)
+        {
+            var path = PendingPathOf(userId);
+            if (keys.Count == 0)
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                return;
+            }
+
+            Directory.CreateDirectory(directory);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(keys, DeskPalJson.Options));
+            File.Move(temp, path, overwrite: true);
+        }
+    }
+
     private string PathOf(Guid userId) => Path.Combine(directory, $"{userId:N}.json");
+
+    private string PendingPathOf(Guid userId) => Path.Combine(directory, $"{userId:N}.pending.json");
 }
