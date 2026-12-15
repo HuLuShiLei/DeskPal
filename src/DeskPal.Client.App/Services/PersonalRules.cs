@@ -137,18 +137,19 @@ public sealed class PersonalRules(
     /// <summary>Account sync was turned off: the waiting changes stay here as they are and are not uploaded.</summary>
     public void ForgetPending()
     {
+        bool had;
         lock (_lock)
         {
-            if (_pending.Count == 0)
-            {
-                return;
-            }
-
+            had = _pending.Count > 0;
             _pending.Clear();
+            // Also when nothing is loaded: sync turned off elsewhere leaves the file unread at startup.
             store.SavePending(settings.UserId, []);
         }
 
-        Changed?.Invoke();
+        if (had)
+        {
+            Changed?.Invoke();
+        }
     }
 
     public async Task SetAsync(RuleKind kind, string pattern, ActivityCategory category, string? name)
@@ -312,6 +313,7 @@ public sealed class PersonalRules(
             {
                 string key;
                 PersonalData data;
+                object? sent;
                 lock (_lock)
                 {
                     if (_pending.Count == 0)
@@ -321,6 +323,7 @@ public sealed class PersonalRules(
 
                     key = _pending.First();
                     data = _data;
+                    sent = StateOf(data, key);
                 }
 
                 try
@@ -345,6 +348,12 @@ public sealed class PersonalRules(
 
                 lock (_lock)
                 {
+                    // Changed again while this one was on its way: keep it waiting and send the newer state next round.
+                    if (!Equals(StateOf(_data, key), sent))
+                    {
+                        continue;
+                    }
+
                     _pending.Remove(key);
                     store.SavePending(settings.UserId, _pending);
                 }
@@ -357,6 +366,12 @@ public sealed class PersonalRules(
             _uploadGate.Release();
         }
     }
+
+    /// <summary>The rule, no-title rule or deletion this computer has under <paramref name="key"/>; records compare by value.</summary>
+    private static object? StateOf(PersonalData data, string key) =>
+        (object?)data.Rules.FirstOrDefault(r => PersonalData.Key(r) == key)
+        ?? (object?)data.NoTitleRules.FirstOrDefault(r => PersonalData.Key(r) == key)
+        ?? data.Tombstones.FirstOrDefault(t => t.Key == key);
 
     /// <summary>Sends the rule's current state here: saved with its time, or deleted as of when it was deleted.</summary>
     private async Task UploadAsync(string key, PersonalData data)

@@ -106,6 +106,55 @@ public sealed class PersonalPendingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_change_made_while_its_upload_is_on_the_way_is_uploaded_too()
+    {
+        var rules = Rules();
+        await rules.SetAsync(RuleKind.Process, "wechat", ActivityCategory.Work, "微信");
+        Assert.Equal(1, rules.PendingCount);
+
+        // A tiny server keeping the last rule it was sent.
+        string? stored = null;
+        var puts = 0;
+        _respond = request =>
+        {
+            if (request.Method == HttpMethod.Put)
+            {
+                stored = request.Content!.ReadAsStringAsync().Result;
+                if (++puts == 1)
+                {
+                    // The user changes the same rule while the first upload is still on its way.
+                    rules.SetAsync(RuleKind.Process, "wechat", ActivityCategory.Communication, "微信").GetAwaiter().GetResult();
+                }
+
+                return Json(stored);
+            }
+
+            return Json(request.RequestUri!.AbsolutePath == "/api/me/rules" && stored is not null ? $"[{stored}]" : "[]");
+        };
+
+        await rules.RefreshAsync();
+
+        Assert.Equal(2, puts);
+        var onServer = System.Text.Json.JsonSerializer.Deserialize<UpsertUserRuleRequest>(stored!, DeskPal.Shared.DeskPalJson.Options)!;
+        Assert.Equal(ActivityCategory.Communication, onServer.Category);
+        Assert.Equal(0, rules.PendingCount);
+        Assert.Equal(ActivityCategory.Communication, rules.Rules.Single().Category);
+    }
+
+    [Fact]
+    public void Turning_sync_off_removes_a_waiting_list_that_was_never_loaded()
+    {
+        Store.SavePending(_settings.UserId, [PersonalData.Key(RuleKind.Process, "wechat")]);
+        _settings.PersonalSync = false;
+        var rules = Rules();
+
+        rules.ForgetPending();
+
+        _settings.PersonalSync = true;
+        Assert.Equal(0, Rules().PendingCount);
+    }
+
+    [Fact]
     public async Task A_rejected_change_stays_here_and_sync_turned_off_forgets_the_rest()
     {
         var rules = Rules();

@@ -181,7 +181,15 @@ public sealed class PersonalDataService : BackgroundService
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             await SyncFolderAsync();
-            await _rules.RetryPendingAsync();
+            try
+            {
+                await _rules.RetryPendingAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Saving the rules or the waiting list failed (e.g. the file is locked); try again next round.
+                _logger.LogWarning("Uploading waiting personal changes failed ({Type})", ex.GetType().Name);
+            }
         }
     }
 
