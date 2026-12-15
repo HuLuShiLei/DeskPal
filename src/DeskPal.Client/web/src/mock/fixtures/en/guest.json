@@ -12,13 +12,14 @@
       "tone": "away"
     },
     "source": null,
-    "visible": "Sharing paused",
+    "visible": "Away",
     "paused": true,
     "pending": null,
     "meta": "For 5 min",
     "full": null,
     "userId": "00000000-0000-0000-0000-00000000a11c",
-    "client": "windows"
+    "client": "windows",
+    "seenAs": "Members see \"Away\""
   },
   "rooms": [
     {
@@ -54,7 +55,7 @@
         "detail": null,
         "tone": "offline"
       },
-      "meta": "",
+      "meta": "Last seen 2 h ago",
       "pinned": false,
       "blocked": false,
       "shareStats": false,

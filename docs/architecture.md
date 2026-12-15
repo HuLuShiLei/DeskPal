@@ -37,7 +37,7 @@ flowchart LR
 
 1. 插件提供事实：每个平台的官方插件（原来的采集器）和用户放进插件文件夹的插件。`ProviderHost` 按插件列表决定每一项事实用谁的（见下文「插件」），只把被采用的发布到 `ActivityBus`（基于 Channel 的一对多广播）。
 2. `PresenceCoordinator` 把信号合并进 `ActivitySnapshot`，分类后得到 `LocalPresence`，交给防抖器。
-3. 防抖器提交 `CommittedPresence` 以后，只按当前进入的房间做隐私过滤并发布。切换房间时，先给上一个房间发离线，再给当前房间发状态。已加入但没进入的房间留在列表里，再次进入不用邀请码。选「无房间」（`AppSettings.NoRoom`，或一个房间都没有）时 `RoomState.SelectedRoom` 为 null，所有房间都收到离线，之后不发布状态；选择、创建或加入房间时清除。分类和房间无关，切换房间不改变分类结果。
+3. 防抖器提交 `CommittedPresence` 以后，只按当前进入的房间做隐私过滤并发布。切换房间时，先给上一个房间发 `presence.leave`（Server 记时间并生成离线），再给当前房间发状态。发布前经 `PrivacyFilter.ForRoom`：暂停分享换成只带 `Since` 的 `Away`，房间成员、置顶小卡片、插件都分辨不出和真的暂离有什么不同；本机状态、防抖和使用统计仍按暂停处理（2026-12-15，HL-19）。已加入但没进入的房间留在列表里，再次进入不用邀请码。选「无房间」（`AppSettings.NoRoom`，或一个房间都没有）时 `RoomState.SelectedRoom` 为 null，客户端给每个房间发 `presence.leave`（只有本次连接进入过的房间会生成离线），之后不发布状态；选择、创建或加入房间时清除。分类和房间无关，切换房间不改变分类结果。
 4. Server 只检查发送者是否为该房间的成员，然后转发给同一 Group 的其他连接，并把最新状态缓存在内存里。
 
 ## 插件
@@ -247,7 +247,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 - 默认值：`Work`、`Meeting`、`Communication` 为 `StateOnly`，其他类别为 `Category`。没有人默认开启 `Detail`。
 - 过滤在客户端完成，原始标题不经过 PrivacyFilter 就不会离开本机。
 - Envelope 的 `Enc` 字段预留给端到端加密，Server 不解析 Payload。`stats.response` 已经使用 `ecdh-p256-aesgcm`，其他消息仍是 `none`。
-- 每个房间另有「公开使用统计」开关（`ShareStats`，默认关）和可查看天数（`StatsDays`，1、3、7、30，默认 7）、是否包含暂停分享期间（`SharePausedStats`，默认关；关闭时 `UsageStates.HidePaused` 把暂停期间的记录换成 `Paused` 状态，不带类别、应用和标题），保存在同一份隐私配置里。统计按上面的类别级别降级：`StateOnly` 的类别只给状态，`Category` 不给标题。
+- 每个房间另有「公开使用统计」开关（`ShareStats`，默认关）和可查看天数（`StatsDays`，1、3、7、30，默认 7）、是否包含暂停分享期间（`SharePausedStats`，默认关；关闭时 `UsageStates.HidePaused` 把暂停期间的记录换成 `Away` 状态，不带类别、应用和标题，和真的暂离合在一起，2026-12-15 起，HL-19），保存在同一份隐私配置里。统计按上面的类别级别降级：`StateOnly` 的类别只给状态，`Category` 不给标题。
 
 ## REST 接口
 
@@ -304,7 +304,8 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 类型 | 发送方 | Payload | 说明 |
 |---|---|---|---|
-| `presence.update` | 客户端 | `PresenceSnapshot` | 客户端只向当前进入的房间发布，切换时向上一个房间发离线。Server 缓存最新一条；新连接会收到同房间其他人的缓存；最后一个连接断开时，Server 向该用户加入的每个房间广播 `Offline`。转发、补发缓存和离线广播都跳过与发送方互相屏蔽的成员（任一方屏蔽了另一方） |
+| `presence.update` | 客户端 | `PresenceSnapshot` | 客户端只向当前进入的房间发布。Server 缓存最新一条；本次连接第一次向某个房间发布时算「进入」，写 `RoomMembers.LastSeenAt`。新连接和新加入的成员会收到同房间其他人的缓存，没有缓存但有 `LastSeenAt` 的成员补发 `Offline(LastSeenAt)`（Server 重启后也能看到离线时长）。最后一个连接断开时，Server 只向该用户本次进入过、还没离开的房间广播 `Offline(断开时间)` 并写 `LastSeenAt`。转发、补发缓存和离线广播都跳过与发送方互相屏蔽的成员（任一方屏蔽了另一方）；被屏蔽的人连上时收到屏蔽者的 `Offline(RoomBlocks.BlockerLastSeenAt)` |
+| `presence.leave` | 客户端 | 无 | 我离开了这个房间（切换房间、选无房间）。Server 不转发原消息，不解析 Payload：该用户本次进入过这个房间时，写 `LastSeenAt`，以该用户名义缓存并广播 `Offline(现在)`；没进入过的房间忽略（客户端每次启动会给所有未进入的房间各发一次） |
 | `stats.request` | 客户端 | `StatsRequestPayload` | 只发给 `To` 指定的成员。双方都要是该房间成员、`To` 不是自己、没有互相屏蔽，每人每分钟最多 10 次，否则不转发也不报错 |
 | `stats.response` | 客户端 | `StatsResponsePayload`（`Enc` 为 `ecdh-p256-aesgcm`，或只带 `Error`） | 转发规则同 `stats.request`，不限次数 |
 | `room.memberSharingChanged` | Server | `RoomEventPayload(userId)` | 成员打开、关闭公开使用统计，或公开时改了天数。客户端重新拉取房间列表，更新统计按钮 |
@@ -324,11 +325,11 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 |---|---|
 | `Users` | Id、UserName（唯一）、DisplayName、PasswordHash（PBKDF2）、CreatedAt、ShareUsage（空表示还没问过）、SessionId（当前登录的会话，空表示升级后还没登录过）、StatsSyncEnabled、StatsSyncSalt、StatsSyncKeyCheck、StatsSyncRevision（使用统计同步，见「同步到服务器」）、PersonalSync（同步到账号，见「个人数据」）、IdleMinutes、Preferences |
 | `Rooms` | Id、Name、OwnerId、MaxMembers、CreatedAt |
-| `RoomMembers` | RoomId + UserId、Role、JoinedAt、PrivacyProfileJson（为空时用默认值） |
+| `RoomMembers` | RoomId + UserId、Role、JoinedAt、PrivacyProfileJson（为空时用默认值）、LastSeenAt（最后在这个房间的时间：进入和离开时写，同房间成员看到「x 前在线」；为空表示进入过之前没有记录，退出、被移出、解散时随成员关系删除，迁移 `AddRoomMemberLastSeen`，2026-12-15 用户确认存到 Server） |
 | `RoomInvites` | Code（唯一）、RoomId（唯一）、CreatedBy。每个房间一条，创建房间时生成，所有者重新生成时替换，不过期 |
 | `SignupInvites` | Code（唯一）、CreatedBy、CreatedAt、UsedBy、UsedAt、RevokedAt。注册邀请码，一个码注册一个账号，不过期 |
 | `RoomBans` | RoomId + UserId、BannedBy、BannedAt。生成新邀请码时删除，被踢出的人即可用新邀请码加入 |
-| `RoomBlocks` | RoomId + BlockerId + BlockedId、CreatedAt。成员之间的屏蔽，退出房间后保留，解散房间时级联删除 |
+| `RoomBlocks` | RoomId + BlockerId + BlockedId、CreatedAt、BlockerLastSeenAt（屏蔽时固定被屏蔽者看到的屏蔽者离线时间：屏蔽者当时在房间里取屏蔽时刻，否则取他的 `LastSeenAt`；之后不再变化。屏蔽者退出后重新加入，早于新加入时间的不再给出）。成员之间的屏蔽，退出房间后保留，解散房间时级联删除 |
 | `UserRules` | UserId + Kind + Pattern（唯一）、Category、Name、UpdatedAt。个人分类，只在开启同步到账号后写入 |
 | `UserNoTitleRules` | Id、UserId、Kind、Pattern、UpdatedAt。不记录标题的规则，只在开启同步到账号后写入，明文 |
 | `SharedRuleReports` | UserId + Pattern、Category、Name、ReportedAt。未开启同步到账号、同意分享的账号上报的应用个人分类，只用于规则库候选 |
@@ -338,7 +339,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 Server 启动时自动执行还没应用的迁移，部署不需要手动删除或重建数据库。
 
-实时状态、连接、在线情况只在内存里（`PresenceStore`、`ConnectionRegistry`），Server 重启后清空。
+实时状态、连接、在线情况、本次连接进入了哪些房间只在内存里（`PresenceStore`、`ConnectionRegistry`），Server 重启后清空。数据库里只有每个（房间，成员）最后在房间的时间（`RoomMembers.LastSeenAt`）。
 
 ## 客户端本地文件
 

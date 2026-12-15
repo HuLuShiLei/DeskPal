@@ -105,6 +105,7 @@ public static class PanelSamples
                 Since = Now.AddMinutes(-12),
                 Client = ClientKinds.Mac,
             },
+            [(MyRoom, Carol)] = PresenceSnapshot.Offline(Now.AddHours(-3).AddMinutes(-20)),
         };
         var local = new LocalPresence(PresenceState.Working, ActivityCategory.Work, "Cursor", "plan.md - idea1 - Cursor");
         var earlier = new LocalPresence(PresenceState.Other, ActivityCategory.Other, "Cursor", "roadmap.md - idea1 - Cursor");

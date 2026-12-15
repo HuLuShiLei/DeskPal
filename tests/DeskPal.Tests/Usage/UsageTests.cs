@@ -825,12 +825,13 @@ public class UsageTests : IDisposable
     }
 
     [Fact]
-    public void A_member_sees_paused_time_only_as_paused_unless_it_is_shared()
+    public void A_member_sees_paused_time_as_away_unless_it_is_shared()
     {
         UsageSegment[] segments =
         [
             new(At(9, 0), At(10, 0), PresenceState.Working, ActivityCategory.Work, "Cursor", "a.md"),
             new(At(10, 0), At(11, 0), PresenceState.Slacking, ActivityCategory.Video, "哔哩哔哩", "猫", Paused: true),
+            new(At(11, 0), At(11, 30), PresenceState.Away, ActivityCategory.None, null, null),
         ];
         UsageRollup[] rollups = [new(Day, PresenceState.Slacking, ActivityCategory.Game, "原神", null, 600, Paused: true)];
         var profile = new PrivacyProfile { ShareStats = true, Levels = { [ActivityCategory.Work] = PrivacyLevel.Detail, [ActivityCategory.Video] = PrivacyLevel.Detail, [ActivityCategory.Game] = PrivacyLevel.Detail } };
@@ -842,14 +843,16 @@ public class UsageTests : IDisposable
         var hidden = StatsFilter.Apply(UsageAggregator.Build(segments.Select(UsageStates.HidePaused), rollups.Select(UsageStates.HidePaused), Day, Day), profile)
             with { SharedDays = 7, Today = Day, Offset = 480, Offsets = [480] };
         Assert.Equal(3600, UsageAggregator.ActiveSeconds(hidden));
-        Assert.Equal(4200, hidden.Days.Single(d => d.State == PresenceState.Paused).Seconds);
+        Assert.Equal(6000, hidden.Days.Single(d => d.State == PresenceState.Away).Seconds);
+        Assert.DoesNotContain(hidden.Days, d => d.State == PresenceState.Paused);
         Assert.Equal(["Cursor"], hidden.Apps.Select(a => a.App));
         Assert.Equal(["a.md"], hidden.Titles.Select(t => t.Title));
-        Assert.Equal([PresenceState.Working, PresenceState.Paused], hidden.Timeline.Select(s => s.State));
+        Assert.DoesNotContain(hidden.Timeline, s => s.State == PresenceState.Paused || s.Category != ActivityCategory.None && s.State != PresenceState.Working);
 
         var view = StatsViewBuilder.Build(hidden, StatsScale.Day, StatsRankBy.Title, Day, Day, "Bob", myOffset: 480);
-        Assert.Contains("暂停分享 1 小时 10 分钟", view.Summary);
-        Assert.Equal("10:00–11:00 暂停分享 · 1 小时", view.Timeline[1].Tip);
+        Assert.Contains("暂离 1 小时 40 分钟", view.Summary);
+        Assert.DoesNotContain("暂停分享", view.Summary);
+        Assert.DoesNotContain(view.Timeline, s => s.Tip.Contains("暂停分享"));
     }
 
     [Fact]

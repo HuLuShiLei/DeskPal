@@ -47,7 +47,7 @@ int Usage()
     Console.WriteLine("""
         用法（在仓库根目录运行 dotnet run --project .claude/skills/deskpal-e2e-check/E2eHelper -- <命令>）：
           setup                          注册 alice、bob、carol，alice 建房间，bob、carol 加入，写 .local/tmp/e2e/accounts.json
-          member <bob|carol> <秒> [状态]  以该成员连上 Hub，发一条状态后打印收到的消息。状态：video（默认）、working、paused、none（只收不发）
+          member <bob|carol> <秒> [状态]  以该成员连上 Hub，发一条状态后打印收到的消息。状态：video（默认）、working、paused（发 Away，和客户端暂停分享时一样）、leave（进入后 2 秒离开房间）、none（只收不发）
           block <屏蔽者> <被屏蔽者>       例如 block alice bob；unblock 同理
           client-settings                把本机客户端设置目录移到备份，写入 alice 的测试设置（连本地 Server）
           restore-settings               删除测试设置，把备份移回去
@@ -112,14 +112,25 @@ async Task<int> Member(string name, int seconds, string state)
             AppDisplayName = "Visual Studio Code",
             Since = DateTimeOffset.UtcNow.AddMinutes(-3),
         },
-        "paused" => new PresenceSnapshot { State = PresenceState.Paused, Since = DateTimeOffset.UtcNow },
-        "none" => null,
+        // 客户端暂停分享时对外发的就是这个，和真的暂离一样（HL-19）。
+        "paused" => new PresenceSnapshot { State = PresenceState.Away, Since = DateTimeOffset.UtcNow },
+        "none" or "leave" => null,
         _ => throw new InvalidOperationException($"不认识的状态 {state}"),
     };
     if (snapshot is not null)
     {
         await hub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, accounts.RoomId, snapshot));
         Console.WriteLine($"{DateTime.Now:HH:mm:ss} {name} published {state}");
+    }
+
+    if (state == "leave")
+    {
+        // 先进入房间，过 2 秒再离开（客户端切换房间、选无房间时发 presence.leave）。
+        await hub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, accounts.RoomId,
+            new PresenceSnapshot { State = PresenceState.Working, Category = ActivityCategory.Work, Since = DateTimeOffset.UtcNow }));
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        await hub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, accounts.RoomId, new { }));
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss} {name} left the room");
     }
 
     await Task.Delay(TimeSpan.FromSeconds(seconds));

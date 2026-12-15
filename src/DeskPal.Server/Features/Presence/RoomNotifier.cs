@@ -1,5 +1,4 @@
 using DeskPal.Shared.Messaging;
-using DeskPal.Shared.Presence;
 using Microsoft.AspNetCore.SignalR;
 
 namespace DeskPal.Server.Features.Presence;
@@ -10,7 +9,8 @@ public sealed class RoomNotifier(IHubContext<PresenceHub, IPresenceClient> hub, 
     public static string GroupName(Guid roomId) => $"room:{roomId}";
 
     /// <param name="blockPeers">Members blocked by or blocking the new member; their cached presence is not replayed.</param>
-    public async Task MemberJoinedAsync(Guid roomId, Guid userId, IReadOnlySet<Guid>? blockPeers = null)
+    /// <param name="lastSeen">When the members were last in the room, as the new member may see it (<c>RoomService.GetLastSeenForAsync</c>).</param>
+    public async Task MemberJoinedAsync(Guid roomId, Guid userId, IReadOnlySet<Guid>? blockPeers = null, IReadOnlyDictionary<Guid, DateTimeOffset>? lastSeen = null)
     {
         var group = GroupName(roomId);
         var userConnections = connections.Get(userId);
@@ -21,8 +21,7 @@ public sealed class RoomNotifier(IHubContext<PresenceHub, IPresenceClient> hub, 
 
         await hub.Clients.Group(group).Receive(ServerEnvelope(MessageTypes.RoomMemberJoined, roomId, userId));
 
-        var existing = store.GetRoom(roomId).Where(e => blockPeers?.Contains(e.SenderId) != true);
-        foreach (var envelope in existing)
+        foreach (var envelope in store.Replay(roomId, userId, blockPeers ?? new HashSet<Guid>(), lastSeen ?? new Dictionary<Guid, DateTimeOffset>()))
         {
             await hub.Clients.Clients(userConnections).Receive(envelope);
         }
@@ -78,15 +77,24 @@ public sealed class RoomNotifier(IHubContext<PresenceHub, IPresenceClient> hub, 
     /// The blocked member sees the blocker go offline, the same as when the blocker quits, and is never told about the
     /// block. Only the blocker's own computers are told to reload.
     /// </summary>
-    public async Task BlockedAsync(Guid roomId, Guid blockerId, Guid blockedId, DateTimeOffset now)
+    /// <param name="lastSeen">
+    /// <see cref="Data.RoomBlock.BlockerLastSeenAt"/>. null when the blocker was never in the room: the blocked member
+    /// already sees the blocker offline without a time.
+    /// </param>
+    public async Task BlockedAsync(Guid roomId, Guid blockerId, Guid blockedId, DateTimeOffset? lastSeen)
     {
-        var offline = Envelope.Create(MessageTypes.PresenceUpdate, roomId, PresenceSnapshot.Offline(now)) with { SenderId = blockerId, Ts = now };
-        await hub.Clients.Clients(connections.Get(blockedId)).Receive(offline);
+        if (lastSeen is { } since)
+        {
+            await hub.Clients.Clients(connections.Get(blockedId)).Receive(PresenceStore.Offline(roomId, blockerId, since));
+        }
+
         await hub.Clients.Clients(connections.Get(blockerId)).Receive(ServerEnvelope(MessageTypes.RoomBlocksChanged, roomId, blockedId));
     }
 
     /// <param name="stillBlocked">The other member has blocked me too, so nothing is exchanged yet.</param>
-    public async Task UnblockedAsync(Guid roomId, Guid blockerId, Guid blockedId, bool stillBlocked)
+    /// <param name="blockerLastSeen">When the blocker was last in the room, sent to the blocked member when nothing newer is cached.</param>
+    /// <param name="blockedLastSeen">When the blocked member was last in the room, sent to the blocker when nothing newer is cached.</param>
+    public async Task UnblockedAsync(Guid roomId, Guid blockerId, Guid blockedId, bool stillBlocked, DateTimeOffset? blockerLastSeen = null, DateTimeOffset? blockedLastSeen = null)
     {
         await hub.Clients.Clients(connections.Get(blockerId)).Receive(ServerEnvelope(MessageTypes.RoomBlocksChanged, roomId, blockedId));
         if (stillBlocked)
@@ -94,15 +102,17 @@ public sealed class RoomNotifier(IHubContext<PresenceHub, IPresenceClient> hub, 
             return;
         }
 
-        foreach (var envelope in store.GetRoom(roomId))
+        var cached = store.GetRoom(roomId);
+        await SendLatestAsync(blockerId, blockerLastSeen, blockedId);
+        await SendLatestAsync(blockedId, blockedLastSeen, blockerId);
+
+        async Task SendLatestAsync(Guid senderId, DateTimeOffset? lastSeen, Guid to)
         {
-            if (envelope.SenderId == blockerId)
+            var envelope = cached.FirstOrDefault(e => e.SenderId == senderId)
+                ?? (lastSeen is { } since ? PresenceStore.Offline(roomId, senderId, since) : null);
+            if (envelope is not null)
             {
-                await hub.Clients.Clients(connections.Get(blockedId)).Receive(envelope);
-            }
-            else if (envelope.SenderId == blockedId)
-            {
-                await hub.Clients.Clients(connections.Get(blockerId)).Receive(envelope);
+                await hub.Clients.Clients(connections.Get(to)).Receive(envelope);
             }
         }
     }

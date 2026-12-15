@@ -19,11 +19,11 @@ Windows、macOS 和 Linux 状态共享客户端：同一个房间的成员实时
 | 要做的事 | 先读 |
 |---|---|
 | 了解整体设计、协议、数据模型、各平台差异 | `docs/architecture.md` |
-| 界面、文案、操作方式的约定（设计规范）；各 issue 的设计稿 | `docs/design/README.md`；`docs/design/<issue编号>-<主题>/` |
 | 已定的口径、偏离 plan 的地方 | `docs/progress.md` |
 | 下一步做什么 | `docs/roadmap.md` |
 | 已知限制和技术债 | `docs/known-issues.md` |
 | 插件协议 | `docs/provider-guide.md` |
+| 界面布局、文案、用词、操作约定（设计规范）；各 issue 的设计稿和走查报告 | `docs/design/README.md`、`docs/design/<issue编号>-<主题>/`、`docs/design/audit/` |
 
 ## 项目结构
 

@@ -36,7 +36,7 @@ public static class RoomFeed
 
     /// <param name="room">The room I am in; null when in none.</param>
     /// <param name="presenceOf">The latest snapshot a member sent to this room; null when none arrived.</param>
-    /// <param name="mine">What I sent to this room (after <c>PrivacyFilter.Apply</c>); null before anything was sent.</param>
+    /// <param name="mine">What I sent to this room (after <c>PrivacyFilter.ForRoom</c>); null before anything was sent.</param>
     public static string Build(RoomDto? room, Guid myUserId, Func<Guid, PresenceSnapshot?> presenceOf, PresenceSnapshot? mine)
     {
         var buffer = new ArrayBufferWriter<byte>();

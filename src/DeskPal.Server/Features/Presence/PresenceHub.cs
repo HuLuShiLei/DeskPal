@@ -2,7 +2,6 @@ using DeskPal.Server.Common;
 using DeskPal.Server.Features.Rooms;
 using DeskPal.Shared.Api;
 using DeskPal.Shared.Messaging;
-using DeskPal.Shared.Presence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
@@ -21,7 +20,8 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, RoomNotifier.GroupName(roomId));
             var peers = await rooms.GetBlockPeersAsync(roomId, userId);
-            foreach (var envelope in store.GetRoom(roomId).Where(e => e.SenderId != userId && !peers.Contains(e.SenderId)))
+            var lastSeen = await rooms.GetLastSeenForAsync(roomId, userId);
+            foreach (var envelope in store.Replay(roomId, userId, peers, lastSeen))
             {
                 await Clients.Caller.Receive(envelope);
             }
@@ -35,19 +35,12 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
         var userId = Context.User!.GetUserId();
         if (connections.Remove(userId, Context.ConnectionId))
         {
+            // Only the rooms I was in: the others already show when I left them.
             var now = time.GetUtcNow();
-            foreach (var roomId in await rooms.GetRoomIdsForUserAsync(userId))
+            var memberOf = await rooms.GetRoomIdsForUserAsync(userId);
+            foreach (var roomId in store.LeaveAll(userId).Where(memberOf.Contains))
             {
-                var offline = Envelope.Create(MessageTypes.PresenceUpdate, roomId, PresenceSnapshot.Offline(now)) with
-                {
-                    SenderId = userId,
-                    Ts = now,
-                };
-                store.Set(offline);
-                var peers = await rooms.GetBlockPeersAsync(roomId, userId);
-                var group = RoomNotifier.GroupName(roomId);
-                var recipients = peers.Count == 0 ? Clients.Group(group) : Clients.GroupExcept(group, connections.Get(peers));
-                await recipients.Receive(offline);
+                await LeftAsync(roomId, userId, now);
             }
         }
 
@@ -67,7 +60,19 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
             throw new HubException(ApiErrorCodes.HubNotMember);
         }
 
-        var stamped = envelope with { SenderId = userId, Ts = time.GetUtcNow() };
+        var now = time.GetUtcNow();
+        if (envelope.Type == MessageTypes.PresenceLeave)
+        {
+            // Leaving a room I am not in changes nothing; the client sends it for every other room once per run.
+            if (store.Leave(userId, envelope.RoomId))
+            {
+                await LeftAsync(envelope.RoomId, userId, now);
+            }
+
+            return;
+        }
+
+        var stamped = envelope with { SenderId = userId, Ts = now };
         if (MessageTypes.Direct.Contains(stamped.Type))
         {
             await SendDirectAsync(stamped, userId);
@@ -77,6 +82,11 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
         stamped = stamped with { To = null };
         if (stamped.Type == MessageTypes.PresenceUpdate)
         {
+            if (store.Enter(userId, stamped.RoomId))
+            {
+                await rooms.SetLastSeenAsync(stamped.RoomId, userId, now);
+            }
+
             store.Set(stamped);
         }
 
@@ -85,6 +95,17 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
             ? [Context.ConnectionId]
             : [Context.ConnectionId, .. connections.Get(peers)];
         await Clients.GroupExcept(RoomNotifier.GroupName(stamped.RoomId), excluded).Receive(stamped);
+    }
+
+    /// <summary>Records when I left the room and tells its other members, except those blocked by or blocking me.</summary>
+    private async Task LeftAsync(Guid roomId, Guid userId, DateTimeOffset now)
+    {
+        await rooms.SetLastSeenAsync(roomId, userId, now);
+        var offline = PresenceStore.Offline(roomId, userId, now);
+        store.Set(offline);
+        var peers = await rooms.GetBlockPeersAsync(roomId, userId);
+        peers.Add(userId);
+        await Clients.GroupExcept(RoomNotifier.GroupName(roomId), connections.Get(peers)).Receive(offline);
     }
 
     /// <summary>Delivered only when both are members of the room and neither blocked the other. Otherwise dropped without telling the sender why.</summary>

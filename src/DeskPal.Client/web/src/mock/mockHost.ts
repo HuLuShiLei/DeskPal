@@ -73,6 +73,7 @@ function crowd(L: (zh: string, en: string) => string): MemberItem[] {
     member(5, "Ares Wang", L("正在浏览网页", "Browsing the web"), "browse", "help.github.com", "GitHub Help: GitHub Documentation, guides and API reference for everything", L("刚刚开始", "Just started"), "mac", { shareStats: true }),
     member(6, "池鱼", L("在聊天", "Chatting"), "chat", "QQ", null, L("刚刚开始", "Just started"), "windows"),
     member(7, "Mallory", L("已屏蔽", "Blocked"), "offline", null, null, "", null, { blocked: true, online: false }),
+    member(8, "Kim Christopher", L("离线", "Offline"), "offline", null, null, L("365 天前在线", "Last seen 365 days ago"), null),
   ];
 }
 

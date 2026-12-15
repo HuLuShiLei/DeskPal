@@ -344,8 +344,9 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
 
     private static PrivacyProfileDto ToDto(PrivacyProfile profile) => new(profile.Levels, profile.ShareStats, profile.StatsDays, profile.SharePausedStats);
 
+    /// <param name="inRoom">The blocker is in the room right now, so the blocked member sees the blocker leave at the block time.</param>
     /// <returns>True when the block is new, so callers only notify on a real change.</returns>
-    public async Task<ServiceResult<bool>> BlockAsync(Guid userId, Guid roomId, Guid targetUserId)
+    public async Task<ServiceResult<bool>> BlockAsync(Guid userId, Guid roomId, Guid targetUserId, bool inRoom = false)
     {
         if (await CheckBlockTargetAsync(userId, roomId, targetUserId) is { } error)
         {
@@ -357,7 +358,11 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
             return ServiceResult<bool>.Ok(false);
         }
 
-        db.RoomBlocks.Add(new RoomBlock { RoomId = roomId, BlockerId = userId, BlockedId = targetUserId, CreatedAt = time.GetUtcNow() });
+        var now = time.GetUtcNow();
+        var lastSeen = inRoom
+            ? now
+            : await db.RoomMembers.Where(m => m.RoomId == roomId && m.UserId == userId).Select(m => m.LastSeenAt).SingleAsync();
+        db.RoomBlocks.Add(new RoomBlock { RoomId = roomId, BlockerId = userId, BlockedId = targetUserId, CreatedAt = now, BlockerLastSeenAt = lastSeen });
         await db.SaveChangesAsync();
         return ServiceResult<bool>.Ok(true);
     }
@@ -403,6 +408,40 @@ public sealed class RoomService(DeskPalDbContext db, TimeProvider time, IOptions
         }
 
         return await IsMemberAsync(targetUserId, roomId) ? null : (404, ApiErrorCodes.RoomMemberMissing);
+    }
+
+    /// <summary>Records that the member entered or left the room. Nothing happens when the member is no longer in it.</summary>
+    public Task SetLastSeenAsync(Guid roomId, Guid userId, DateTimeOffset at) =>
+        db.RoomMembers.Where(m => m.RoomId == roomId && m.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(m => m.LastSeenAt, at));
+
+    /// <summary>
+    /// When each other member was last in the room, as <paramref name="viewerId"/> may see it. Members without a time
+    /// are left out. Members the viewer blocked are left out (the viewer sees them as blocked). A member who blocked
+    /// the viewer shows the time fixed when blocking, unless that member has left and joined again since.
+    /// </summary>
+    public async Task<Dictionary<Guid, DateTimeOffset>> GetLastSeenForAsync(Guid roomId, Guid viewerId)
+    {
+        var members = await db.RoomMembers.AsNoTracking().Where(m => m.RoomId == roomId && m.UserId != viewerId)
+            .Select(m => new { m.UserId, m.LastSeenAt, m.JoinedAt }).ToListAsync();
+        var blocks = await db.RoomBlocks.AsNoTracking().Where(b => b.RoomId == roomId && (b.BlockerId == viewerId || b.BlockedId == viewerId))
+            .Select(b => new { b.BlockerId, b.BlockedId, b.BlockerLastSeenAt }).ToListAsync();
+        var result = new Dictionary<Guid, DateTimeOffset>();
+        foreach (var member in members)
+        {
+            if (blocks.Any(b => b.BlockerId == viewerId && b.BlockedId == member.UserId))
+            {
+                continue;
+            }
+
+            var block = blocks.FirstOrDefault(b => b.BlockerId == member.UserId);
+            var seen = block is null ? member.LastSeenAt : block.BlockerLastSeenAt >= member.JoinedAt ? block.BlockerLastSeenAt : null;
+            if (seen is { } at)
+            {
+                result[member.UserId] = at;
+            }
+        }
+
+        return result;
     }
 
     public Task<bool> IsMemberAsync(Guid userId, Guid roomId) =>
