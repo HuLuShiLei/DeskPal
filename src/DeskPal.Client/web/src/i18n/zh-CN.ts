@@ -149,7 +149,7 @@ export const zh = {
   "privacy.days": "可查看最近",
   "privacy.daysLabel": "可查看最近几天",
   "privacy.paused": "包含暂停期间",
-  "privacy.pausedHint": "关闭时，暂停分享期间只显示为「暂停分享」",
+  "privacy.pausedHintAway": "关闭时，暂停分享期间显示为「暂离」",
   "privacy.pausedMessage": "房间「{room}」的成员可以看到你暂停分享期间的使用统计，各类别按上方的隐私级别显示。",
   "rules.title": "我的分类",
   "rules.hint": "在首页纠正分类，或为待归类的应用指定类别后，会显示在这里。\n适用于所有房间，仅影响你自己。",

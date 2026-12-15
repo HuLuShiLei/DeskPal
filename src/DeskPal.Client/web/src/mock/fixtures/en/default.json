@@ -28,7 +28,8 @@
     "meta": "For 1 min",
     "full": "Category: Other\nApp: Cursor\nTitle: roadmap.md - idea1 - Cursor",
     "userId": "00000000-0000-0000-0000-00000000a11c",
-    "client": "windows"
+    "client": "windows",
+    "seenAs": null
   },
   "rooms": [
     {
@@ -83,7 +84,7 @@
         "detail": null,
         "tone": "offline"
       },
-      "meta": "",
+      "meta": "Last seen 3 h ago",
       "pinned": false,
       "blocked": false,
       "shareStats": false,

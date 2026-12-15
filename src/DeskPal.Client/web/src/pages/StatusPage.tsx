@@ -229,7 +229,13 @@ function MyStatus({ state }: { state: PanelState }) {
                 <span class="status-dot" aria-hidden="true" />
                 <span>{me.view.headline}</span>
               </p>
-              <PresenceDetail view={me.view} tip={false} />
+              {me.seenAs ? (
+                <div class="presence-detail">
+                  <p class="presence-note">{me.seenAs}</p>
+                </div>
+              ) : (
+                <PresenceDetail view={me.view} tip={false} />
+              )}
             </HoverTip>
           </div>
         </div>

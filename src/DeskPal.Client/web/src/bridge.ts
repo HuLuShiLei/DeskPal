@@ -141,6 +141,8 @@ export interface PanelState {
     userId: string;
     /** 这台电脑的客户端。 */
     client: ClientKind | null;
+    /** 暂停分享且已进入房间时：房间成员看到的是什么（「房间成员看到「暂离」」）；其余为 null。 */
+    seenAs: string | null;
   };
   rooms: RoomItem[];
   selectedRoomId: string | null;

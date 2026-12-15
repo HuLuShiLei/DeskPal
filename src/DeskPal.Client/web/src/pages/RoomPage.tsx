@@ -353,7 +353,7 @@ function Privacy({ state, room }: { state: PanelState; room: RoomItem }) {
           </SettingRow>
         )}
         {privacy.shareStats && (
-          <SettingRow title={t("privacy.paused")} hint={t("privacy.pausedHint")}>
+          <SettingRow title={t("privacy.paused")} hint={t("privacy.pausedHintAway")}>
             <Switch checked={privacy.sharePausedStats} label={t("privacy.paused")} onChange={(v) => void sharePaused(v)} />
           </SettingRow>
         )}
