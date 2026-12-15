@@ -3,6 +3,15 @@ import type { Bridge } from "../bridge";
 import { t } from "../i18n";
 import { Icon, TitleBar } from "../ui";
 
+const schemes = ["https://", "http://"] as const;
+type Scheme = (typeof schemes)[number];
+
+/** 拆出开头的 http:// 或 https://（不分大小写，忽略开头空格）；没有时协议为 null，原样返回。 */
+function splitScheme(text: string): [Scheme | null, string] {
+  const hit = /^\s*(https?):\/\//i.exec(text);
+  return hit ? [`${hit[1].toLowerCase()}://` as Scheme, text.slice(hit[0].length)] : [null, text];
+}
+
 export function LoginPage({ bridge }: { bridge: Bridge }) {
   const [register, setRegister] = useState(false);
   const [userName, setUserName] = useState("");
@@ -15,7 +24,9 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
   // 服务器：有已保存的地址时收起成一行，单击「更改」后原地换成输入框，不再收起；没有已保存的地址时直接显示输入框。
   const [server, setServer] = useState({ url: "", shown: "" });
   const [serverEditing, setServerEditing] = useState(false);
-  const [serverInput, setServerInput] = useState("");
+  // 展开后协议在左侧下拉里，主机输入框只放其余部分（主机、端口、路径）。
+  const [scheme, setScheme] = useState<Scheme>("https://");
+  const [host, setHost] = useState("");
   const userNameInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
   const serverField = useRef<HTMLInputElement>(null);
@@ -39,8 +50,21 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
   }, [serverEditing]);
 
   const editServer = () => {
-    setServerInput(server.url);
+    const [savedScheme, rest] = splitScheme(server.url);
+    setScheme(savedScheme ?? "https://");
+    setHost(rest);
     setServerEditing(true);
+  };
+
+  // 粘贴或输入完整的 http:// / https:// 时，把协议移到下拉里。
+  const inputHost = (input: HTMLInputElement) => {
+    const [typed, rest] = splitScheme(input.value);
+    if (typed) {
+      setScheme(typed);
+      input.value = rest;
+      input.setSelectionRange(rest.length, rest.length);
+    }
+    setHost(input.value);
   };
 
 
@@ -48,8 +72,9 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
     e.preventDefault();
     setError(null);
     setBusy(true);
-    // 收起时不带 serverUrl，宿主用已保存的地址。
-    const serverUrl = serverEditing ? serverInput : undefined;
+    // 收起时不带 serverUrl，宿主用已保存的地址。展开时：主机为空提交空串；写了别的协议原样提交，由宿主报格式错误。
+    const trimmed = host.trim();
+    const serverUrl = !serverEditing ? undefined : !trimmed || trimmed.includes("://") ? trimmed : scheme + trimmed;
     const result = await bridge.request(
       register
         ? { type: "auth.register", userName, password, displayName, signupCode, serverUrl }
@@ -82,18 +107,25 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
         </div>
         {serverEditing ? (
           <div class="login-field">
-            <div class="login-field-head">
-              <label for="login-server">{t("login.serverAddress")}</label>
+            <label for="login-server">{t("login.serverAddress")}</label>
+            <div class="address-input">
+              <select aria-label={t("login.serverProtocol")} value={scheme} onChange={(e) => setScheme(e.currentTarget.value as Scheme)}>
+                {schemes.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <input
+                id="login-server"
+                ref={serverField}
+                value={host}
+                placeholder={t("login.serverPlaceholder")}
+                spellcheck={false}
+                autocomplete="off"
+                onInput={(e) => inputHost(e.currentTarget)}
+              />
             </div>
-            <input
-              id="login-server"
-              ref={serverField}
-              value={serverInput}
-              spellcheck={false}
-              autocomplete="off"
-              onInput={(e) => setServerInput(e.currentTarget.value)}
-            />
-            <p class="hint-text">{t("login.serverHint")}</p>
           </div>
         ) : (
           <div class="login-server">

@@ -163,7 +163,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 窗口 | 文件 | 内容 |
 |---|---|---|
-| 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、夜间模式、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
+| 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、外观、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
 | 登录 | `Ui/LoginWindow.cs` | 登录和注册，可以填写服务器地址。在 Room、Hub 等服务启动之前显示，所以是单独的窗口 |
 | 置顶小卡片 | `Ui/MemberCards.cs`、`Ui/MemberCardWindow.cs`、`PinnedMembers`（Client.Core） | 状态页成员行的大头针把该成员置顶到桌面，每人一张 280×84 的卡片（`index.html?page=card`），人数不限。卡片总在最前，不显示在任务栏，不抢焦点；从屏幕右上角往下排，整张可以拖动，双击打开面板，点 × 取消置顶。内容是头像、名字、已持续多久、状态标签，应用名和详情合成一行（C# 算好放在 `card` 消息里）。置顶只存在内存里，属于置顶时所在的房间：切换房间、选「无房间」、该成员退出、被踢出或被我屏蔽时移除，再进入也不恢复，重启后也没有 |
 
@@ -171,7 +171,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 - 没有系统标题栏。`Ui/WindowFrame.cs` 用 `WindowChrome`（`CaptionHeight` 0、`GlassFrameThickness` 0）去掉标题栏但保留窗口边框，并通过 DWM 要求圆角，Windows 11 上仍有圆角和阴影。
 - 标题栏画在页面里（`TitleBar`）：CSS `app-region: drag` 的区域可以拖动窗口，依赖 WebView2 的 `IsNonClientRegionSupportEnabled`；最小化按钮发 `window.minimize`。面板的关闭按钮按 `CloseAction` 处理：`ask` 先在页面里选择，`minimize` 发 `window.minimize`，`tray` 发 `window.close`（面板只隐藏，不退出），`quit` 发 `window.quit`（和托盘菜单的「退出」相同，停止后台服务后退出）。登录窗口的关闭直接发 `window.close`。
-- 颜色默认跟随系统的浅色、深色模式。设置里的「夜间模式」可以改成固定浅色或固定深色，选择记在 `settings.json`。WPF 窗口背景使用同一次选择；跟随系统时仍读注册表 `AppsUseLightTheme`，避免加载时闪白。图标用 Segoe Fluent Icons；开关、设置行、菜单、对话框按 Windows 11 的控件样式写。
+- 颜色默认跟随系统的浅色、深色模式。设置里的「外观」可以改成固定浅色或固定深色，选择记在 `settings.json`。WPF 窗口背景使用同一次选择；跟随系统时仍读注册表 `AppsUseLightTheme`，避免加载时闪白。图标用 Segoe Fluent Icons；开关、设置行、菜单、对话框按 Windows 11 的控件样式写。
 - 页面不能选中文字（输入框和 `.selectable` 除外），不显示手形光标，只在键盘操作时显示焦点框；关闭了缩放、滑动导航、自动填充和保存密码。
 - 没有 WebView2 Runtime 时，面板退回一个 WPF 提示窗口，可以拖动和关闭。
 
@@ -201,7 +201,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 - 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。
 - 不同服务器的账号数据天然分开：使用统计、个人数据都按 Server 发的 `UserId` 存放。退出登录会重启客户端，Hub 和接口都用新地址。
 
-在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页（`&server=none|custom|long` 换成没有已保存地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、以 `ftp://` 开头、含 `unreachable`、含 `example.com` 分别返回对应报错），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
+在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页（默认没有已保存地址；`&server=saved|http|long` 换成已保存的 https 地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、含 `ftp://`、含 `unreachable`、含 `notdeskpal` 分别返回对应报错），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
 
 ## 使用统计
 

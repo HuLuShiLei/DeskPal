@@ -11,6 +11,9 @@
 - 登录页可以填写要登录的服务器地址，可以连接自己搭建的服务器。客户端不再内置服务器地址，第一次登录时需要填写；升级前已经登录过的不受影响。设置页「账号」中可以看到当前登录的服务器，换服务器要先退出登录。
   en: You can now enter the server to sign in to on the sign-in page, including a server you host yourself. DeskPal no longer comes with a built-in server address, so enter one the first time you sign in; if you signed in before updating, nothing changes. Account in Settings shows which server you're signed in to. To switch servers, sign out first.
 
+- 设置里的「夜间模式」改名为「外观」。
+  en: Renamed the "Theme" setting to "Appearance".
+
 - 设置页「账号」中可以修改登录密码，也可以注销账号。注销会删除服务器上此账号的全部数据，本机上的使用统计和设置保留；你是所有者的房间需要先转让所有者或解散。
   en: You can now change your password and delete your account under Account in Settings. Deleting removes everything the server stores for the account; usage stats and settings on this computer are kept. Transfer or dissolve the rooms you own first.
 

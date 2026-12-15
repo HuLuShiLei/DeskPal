@@ -584,7 +584,7 @@ Restart DeskPal after installing it.</value>
     <value>Invalid close option</value>
   </data>
   <data name="Error_Theme" xml:space="preserve">
-    <value>Invalid theme</value>
+    <value>Invalid appearance option</value>
   </data>
   <data name="Error_Language" xml:space="preserve">
     <value>Invalid language</value>

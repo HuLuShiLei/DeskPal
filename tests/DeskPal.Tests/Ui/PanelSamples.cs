@@ -45,8 +45,8 @@ public static class PanelSamples
         ShareUsage: true,
         Theme: "system",
         Personal: new PersonalView(AccountSync: false),
-        Server: "https://deskpal.hafuhafu.cn:36443",
-        ServerShown: ServerAddress.Shown("https://deskpal.hafuhafu.cn:36443"),
+        Server: "https://deskpal.example.com",
+        ServerShown: ServerAddress.Shown("https://deskpal.example.com"),
         Plugins: new PluginsView(
             [
                 new PluginView("user:qq-chat.ps1", "QQ 会话", "0.1", Official: false, Enabled: true,
