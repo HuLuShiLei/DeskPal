@@ -2,6 +2,8 @@
 
 Windows（WebView2）、macOS（WKWebView）、Linux（WebKitGTK）加载同一份页面，宿主各自负责窗口和消息转发。整体结构和消息表见 `docs/architecture.md` 的「界面」一节。
 
+界面布局、组件用法、用词和操作约定见设计规范 `docs/design/README.md`；有设计稿的 issue 照 `docs/design/<issue编号>-<主题>/` 实现，文案表逐字照抄。
+
 - 页面要显示的文字在 C# 里算好：加到 `PanelState`（`DeskPal.Client.Core/Ui`），由 `PanelStateBuilder` 生成，页面不要自己拼状态文案或判断隐私。改了 `PanelState` 或文案，用 `DESKPAL_UPDATE_FIXTURES=1` 运行测试，更新 `web/src/mock/fixtures/`，并同步 `web/src/bridge.ts` 的类型。
 - 页面的操作发命令（`bridge.request`），在 `PanelBridge.HandleAsync`（`DeskPal.Client.App`，三个平台共用）里处理。参数名两边要一致；失败时返回当前语言的错误文字，页面直接显示。
 - 页面里不要用 `window.alert / confirm / prompt`，它们会阻塞自动化检查。用 `useHost().ask`；宿主要确认时发 `dialog` 消息。

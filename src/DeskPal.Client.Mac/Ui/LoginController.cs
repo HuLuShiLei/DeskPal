@@ -49,7 +49,7 @@ public sealed class LoginController
 
         if (command.Type == "ready")
         {
-            _web.Post(new { type = "login", userName = _settings.UserName ?? "", notice = _notice });
+            _web.Post(ClientStartup.LoginMessage(_settings, _notice));
             return;
         }
 

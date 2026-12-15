@@ -73,7 +73,8 @@ public static class ClientStartup
     /// </summary>
     public static async Task<bool> RestoreSessionAsync(AppSettings settings, SettingsStore store, ApiClient api, ClientLogFiles logs, Ref<string?> notice)
     {
-        if (settings.GetToken() is null)
+        // Without an address there is nothing to check the token with; the login page asks for one.
+        if (settings.GetToken() is null || ServerAddress.Normalize(settings.ServerUrl) is null)
         {
             return false;
         }
@@ -102,7 +103,7 @@ public static class ClientStartup
             logs.Write("INF", "DeskPal", "Saved session restored");
             return true;
         }
-        catch (ApiException ex) when (ex.Status == 0)
+        catch (ApiException ex) when (ex.Status == ApiException.Unreachable)
         {
             logs.Write("INF", "DeskPal", "Saved session kept because the server was unreachable");
             return true;
@@ -136,6 +137,12 @@ public static class ClientStartup
             return CommandResult.Fail(Strings.Login_DisplayNameRequired);
         }
 
+        var serverError = await UseServerAsync(settings, api, c.OptionalString("serverUrl"), () => store.Save(settings));
+        if (serverError is not null)
+        {
+            return CommandResult.Fail(serverError);
+        }
+
         try
         {
             var response = register
@@ -167,6 +174,53 @@ public static class ClientStartup
             return CommandResult.Fail(ex.Message);
         }
     }
+
+    /// <summary>
+    /// Checks the address the login page submitted (null: the page kept the saved one) and saves it once the server
+    /// answers as DeskPal. Returns the error to show; the saved address stays unchanged then.
+    /// <paramref name="save"/> writes settings.json; tests pass their own.
+    /// </summary>
+    internal static async Task<string?> UseServerAsync(AppSettings settings, ApiClient api, string? submitted, Action save)
+    {
+        var input = submitted ?? settings.ServerUrl;
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return Strings.Login_ServerRequired;
+        }
+
+        if (ServerAddress.Normalize(input) is not { } url)
+        {
+            return Strings.Login_ServerInvalid;
+        }
+
+        switch (await api.ProbeAsync(url))
+        {
+            case ServerProbe.Unreachable:
+                return Strings.Login_ServerUnreachable;
+            case ServerProbe.NotDeskPal:
+                return Strings.Login_ServerNotDeskPal;
+            case ServerProbe.Redirected:
+                return Strings.Login_ServerRedirected;
+        }
+
+        if (settings.ServerUrl != url)
+        {
+            settings.ServerUrl = url;
+            save();
+        }
+
+        return null;
+    }
+
+    /// <summary>The <c>login</c> message that fills the login page once it is ready.</summary>
+    public static object LoginMessage(AppSettings settings, string? notice) => new
+    {
+        type = "login",
+        userName = settings.UserName ?? "",
+        notice,
+        server = ServerAddress.Normalize(settings.ServerUrl) ?? settings.ServerUrl,
+        serverShown = ServerAddress.Shown(settings.ServerUrl),
+    };
 
     /// <summary>Connects the services to each other once the host is built. Call before the host starts.</summary>
     public static void Wire(IServiceProvider services)

@@ -24,7 +24,7 @@ Traefik 在 192.168.66.10 上，用 file provider 把 `deskpal.hafuhafu.cn`（44
 
 已安装的客户端在启动后和每 6 小时检查一次 GitHub Release，后台下载，退出时安装。设置页可以「检查更新」或「立即重启并更新」。直接运行 `dotnet run` 编译出的程序不会检查更新。
 
-登录窗口的“服务器地址”默认是 `https://deskpal.hafuhafu.cn:36443`，一般不用改。本地开发时改成 `http://localhost:5180`。
+客户端没有内置服务器地址，第一次登录时在登录页填写 `https://deskpal.hafuhafu.cn:36443`（可以省略 `https://`）。本地开发时填 `http://localhost:5180`。
 
 ## 数据和配置
 

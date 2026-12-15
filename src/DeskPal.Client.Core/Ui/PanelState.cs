@@ -117,6 +117,8 @@ public sealed record WhatsNewView(string Title, string Summary, IReadOnlyList<Wh
 
 public sealed record WhatsNewSection(string Version, IReadOnlyList<string> Items);
 
+/// <param name="Server">The server this account signed in to, normalized. Read-only in Settings; changed on the login page.</param>
+/// <param name="ServerShown">The same address as shown: without https://, see <see cref="ServerAddress.Shown"/>.</param>
 public sealed record SettingsView(
     bool AutoStart,
     bool Topmost,
@@ -133,7 +135,9 @@ public sealed record SettingsView(
     int IdleMinutes = AccountIdle.DefaultMinutes,
     int SwitchDelaySeconds = SwitchDelay.DefaultSeconds,
     PersonalView? Personal = null,
-    PluginsView? Plugins = null);
+    PluginsView? Plugins = null,
+    string Server = "",
+    string ServerShown = "");
 
 /// <summary>
 /// The plugin list: where the window, the browser's site, idle, lock and media come from. Ordered like a mod list;
