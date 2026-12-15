@@ -73,7 +73,8 @@ public static class ClientStartup
     /// </summary>
     public static async Task<bool> RestoreSessionAsync(AppSettings settings, SettingsStore store, ApiClient api, ClientLogFiles logs, Ref<string?> notice)
     {
-        if (settings.GetToken() is null)
+        // Without an address there is nothing to check the token with; the login page asks for one.
+        if (settings.GetToken() is null || ServerAddress.Normalize(settings.ServerUrl) is null)
         {
             return false;
         }
@@ -84,6 +85,7 @@ public static class ClientStartup
             settings.DisplayName = me.DisplayName;
             settings.ShareUsage = me.ShareUsage;
             settings.IsAdmin = me.IsAdmin;
+            settings.SignupInvitesEnabled = me.SignupInvitesEnabled;
             settings.PersonalSync = me.PersonalSync;
             var uploadIdle = IdleSync.Apply(settings, me.IdleMinutes);
             await PreferencesSync.ApplyAsync(settings, store, api, me.Preferences);
@@ -102,7 +104,7 @@ public static class ClientStartup
             logs.Write("INF", "DeskPal", "Saved session restored");
             return true;
         }
-        catch (ApiException ex) when (ex.Status == 0)
+        catch (ApiException ex) when (ex.Status == ApiException.Unreachable)
         {
             logs.Write("INF", "DeskPal", "Saved session kept because the server was unreachable");
             return true;
@@ -121,9 +123,21 @@ public static class ClientStartup
         }
     }
 
-    /// <summary>Carries out auth.login and auth.register from the login page.</summary>
+    /// <summary>The login page is done once one of these succeeds; <c>server.info</c> only reads.</summary>
+    public static bool SignsIn(WebCommand c, CommandResult result) => result.Ok && c.Type is "auth.login" or "auth.register";
+
+    /// <summary>Carries out auth.login, auth.register and server.info from the login page.</summary>
+    /// <remarks>
+    /// Once the address answers as DeskPal, the result's data carries <c>requireSignupInvite</c>, so the register form shows or
+    /// hides its signup invite box. Registering on a server that requires one with the box empty is not sent.
+    /// </remarks>
     public static async Task<CommandResult> SubmitLoginAsync(AppSettings settings, SettingsStore store, ApiClient api, WebCommand c)
     {
+        if (c.Type == "server.info")
+        {
+            return await ServerInfoAsync(settings, api, c.OptionalString("serverUrl"));
+        }
+
         if (c.Type is not ("auth.login" or "auth.register"))
         {
             return CommandResult.Fail(UiLanguage.Format(Strings.Error_Unsupported, c.Type));
@@ -136,10 +150,24 @@ public static class ClientStartup
             return CommandResult.Fail(Strings.Login_DisplayNameRequired);
         }
 
+        ServerInfoDto? info = null;
+        var serverError = await UseServerAsync(settings, api, c.OptionalString("serverUrl"), () => store.Save(settings), found => info = found);
+        if (serverError is not null)
+        {
+            return CommandResult.Fail(serverError);
+        }
+
+        var data = new { requireSignupInvite = info?.RequireSignupInvite ?? false };
+        var signupCode = c.OptionalString("signupCode");
+        if (register && data.requireSignupInvite && string.IsNullOrWhiteSpace(signupCode))
+        {
+            return new CommandResult(false, Strings.ApiError_auth_signupCodeRequired, data);
+        }
+
         try
         {
             var response = register
-                ? await api.RegisterAsync(new RegisterRequest(c.String("userName"), displayName, c.String("password"), c.OptionalString("signupCode")))
+                ? await api.RegisterAsync(new RegisterRequest(c.String("userName"), displayName, c.String("password"), data.requireSignupInvite ? signupCode : null))
                 : await api.LoginAsync(new LoginRequest(c.String("userName"), c.String("password")));
             if (settings.UserId != response.UserId)
             {
@@ -152,6 +180,7 @@ public static class ClientStartup
             settings.DisplayName = response.DisplayName;
             settings.ShareUsage = response.ShareUsage;
             settings.IsAdmin = response.IsAdmin;
+            settings.SignupInvitesEnabled = response.SignupInvitesEnabled;
             settings.PersonalSync = response.PersonalSync;
             settings.SetToken(response.Token);
             if (IdleSync.Apply(settings, response.IdleMinutes))
@@ -164,9 +193,80 @@ public static class ClientStartup
         }
         catch (ApiException ex)
         {
-            return CommandResult.Fail(ex.Message);
+            return new CommandResult(false, ex.Message, data);
         }
     }
+
+    /// <summary>
+    /// server.info: whether the address the login page shows requires a signup invite. Nothing is saved. Fails without a
+    /// message the page shows; the page then keeps the box hidden.
+    /// </summary>
+    internal static async Task<CommandResult> ServerInfoAsync(AppSettings settings, ApiClient api, string? submitted)
+    {
+        if (ServerAddress.Normalize(submitted ?? settings.ServerUrl) is not { } url)
+        {
+            return CommandResult.Fail(Strings.Login_ServerInvalid);
+        }
+
+        var (result, info) = await api.ProbeInfoAsync(url);
+        return result == ServerProbe.DeskPal && info is not null
+            ? new CommandResult(true, Data: new { requireSignupInvite = info.RequireSignupInvite })
+            : CommandResult.Fail(Strings.Login_ServerUnreachable);
+    }
+
+    /// <summary>
+    /// Checks the address the login page submitted (null: the page kept the saved one) and saves it once the server
+    /// answers as DeskPal. Returns the error to show; the saved address stays unchanged then.
+    /// <paramref name="save"/> writes settings.json; tests pass their own.
+    /// </summary>
+    /// <param name="found">Gets the server's answer when it is DeskPal.</param>
+    internal static async Task<string?> UseServerAsync(AppSettings settings, ApiClient api, string? submitted, Action save, Action<ServerInfoDto>? found = null)
+    {
+        var input = submitted ?? settings.ServerUrl;
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return Strings.Login_ServerRequired;
+        }
+
+        if (ServerAddress.Normalize(input) is not { } url)
+        {
+            return Strings.Login_ServerInvalid;
+        }
+
+        var (probe, info) = await api.ProbeInfoAsync(url);
+        switch (probe)
+        {
+            case ServerProbe.Unreachable:
+                return Strings.Login_ServerUnreachable;
+            case ServerProbe.NotDeskPal:
+                return Strings.Login_ServerNotDeskPal;
+            case ServerProbe.Redirected:
+                return Strings.Login_ServerRedirected;
+        }
+
+        if (info is not null)
+        {
+            found?.Invoke(info);
+        }
+
+        if (settings.ServerUrl != url)
+        {
+            settings.ServerUrl = url;
+            save();
+        }
+
+        return null;
+    }
+
+    /// <summary>The <c>login</c> message that fills the login page once it is ready.</summary>
+    public static object LoginMessage(AppSettings settings, string? notice) => new
+    {
+        type = "login",
+        userName = settings.UserName ?? "",
+        notice,
+        server = ServerAddress.Normalize(settings.ServerUrl) ?? settings.ServerUrl,
+        serverShown = ServerAddress.Shown(settings.ServerUrl),
+    };
 
     /// <summary>Connects the services to each other once the host is built. Call before the host starts.</summary>
     public static void Wire(IServiceProvider services)

@@ -144,6 +144,15 @@
   <data name="Lasted_For" xml:space="preserve">
     <value>已持续 {0}</value>
   </data>
+  <data name="LastSeen_JustNow" xml:space="preserve">
+    <value>刚刚在线</value>
+  </data>
+  <data name="LastSeen_Ago" xml:space="preserve">
+    <value>{0}前在线</value>
+  </data>
+  <data name="Me_SeenAs" xml:space="preserve">
+    <value>房间成员看到「{0}」</value>
+  </data>
   <data name="Day_Today" xml:space="preserve">
     <value>今天</value>
   </data>
@@ -483,6 +492,21 @@
   <data name="Login_SessionExpired" xml:space="preserve">
     <value>登录已失效，请重新登录。</value>
   </data>
+  <data name="Login_ServerRequired" xml:space="preserve">
+    <value>请输入服务器地址。</value>
+  </data>
+  <data name="Login_ServerInvalid" xml:space="preserve">
+    <value>服务器地址格式不正确。仅支持 http:// 和 https:// 开头的地址。</value>
+  </data>
+  <data name="Login_ServerUnreachable" xml:space="preserve">
+    <value>无法连接此服务器。请检查服务器地址和网络后重试。</value>
+  </data>
+  <data name="Login_ServerNotDeskPal" xml:space="preserve">
+    <value>此地址不是 DeskPal 服务器。请检查服务器地址。</value>
+  </data>
+  <data name="Login_ServerRedirected" xml:space="preserve">
+    <value>此服务器要求改用其他地址。请检查协议（http:// 或 https://）和服务器地址。</value>
+  </data>
   <data name="Login_DisplayNameRequired" xml:space="preserve">
     <value>注册需要填写显示名称</value>
   </data>
@@ -608,7 +632,10 @@
     <value>你已被移出该房间，需要使用新的邀请码才能再次加入。</value>
   </data>
   <data name="SignupInvite_Copied" xml:space="preserve">
-    <value>注册邀请码已复制。一个注册邀请码只能注册一个账号，不会过期，没用之前可以在设置里作废。</value>
+    <value>已复制到剪贴板。每个注册邀请码只能注册一个账号，长期有效，使用前可以作废。</value>
+  </data>
+  <data name="SignupInvite_Disabled" xml:space="preserve">
+    <value>此服务器已不再要求注册邀请码。重新启动 DeskPal 后不再显示此页。</value>
   </data>
   <data name="SignupInvite_Created" xml:space="preserve">
     <value>{0} 生成</value>
@@ -698,13 +725,13 @@
     <value>显示名称需要 1 到 20 个字符</value>
   </data>
   <data name="ApiError_auth_signupCodeRequired" xml:space="preserve">
-    <value>请填写注册邀请码</value>
+    <value>此服务器要求填写注册邀请码。请向管理员索取。</value>
   </data>
   <data name="ApiError_auth_signupCodeInvalid" xml:space="preserve">
-    <value>注册邀请码无效或已被使用</value>
+    <value>注册邀请码无效或已被使用。请向管理员索取新的注册邀请码。</value>
   </data>
   <data name="ApiError_auth_signupCodeUsed" xml:space="preserve">
-    <value>该注册邀请码已被使用，不能作废</value>
+    <value>此注册邀请码已被使用，无法作废</value>
   </data>
   <data name="ApiError_auth_notAdmin" xml:space="preserve">
     <value>只有管理员可以管理注册邀请码</value>

@@ -4,6 +4,12 @@ public static class MessageTypes
 {
     public const string PresenceUpdate = "presence.update";
 
+    /// <summary>
+    /// I left this room (switched room, chose no room). No payload. Never forwarded: the server records the time and
+    /// sends the members an offline presence.update in my name.
+    /// </summary>
+    public const string PresenceLeave = "presence.leave";
+
     public const string RoomMemberJoined = "room.memberJoined";
     public const string RoomMemberLeft = "room.memberLeft";
     public const string RoomKicked = "room.kicked";
@@ -33,7 +39,7 @@ public static class MessageTypes
     public const string StatsResponse = "stats.response";
 
     /// <summary>Types a client is allowed to publish through the hub. Everything else is server-originated.</summary>
-    public static readonly IReadOnlySet<string> ClientPublishable = new HashSet<string> { PresenceUpdate, StatsRequest, StatsResponse };
+    public static readonly IReadOnlySet<string> ClientPublishable = new HashSet<string> { PresenceUpdate, PresenceLeave, StatsRequest, StatsResponse };
 
     /// <summary>Client types delivered to one member (<see cref="Envelope.To"/>) instead of the whole room.</summary>
     public static readonly IReadOnlySet<string> Direct = new HashSet<string> { StatsRequest, StatsResponse };

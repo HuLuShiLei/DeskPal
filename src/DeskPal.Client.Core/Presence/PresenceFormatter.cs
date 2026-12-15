@@ -119,6 +119,24 @@ public static class PresenceFormatter
             : UiLanguage.Format(Strings.Duration_HoursMinutes, seconds / 3600, seconds % 3600 / 60),
     };
 
+    /// <summary>
+    /// How long ago an offline member was last in the room: just now under a minute (also when the time is ahead of
+    /// this clock), then whole minutes, whole hours, whole days without an upper limit.
+    /// </summary>
+    public static string LastSeen(DateTimeOffset since, DateTimeOffset now)
+    {
+        var span = now - since;
+        if (span < TimeSpan.FromMinutes(1))
+        {
+            return Strings.LastSeen_JustNow;
+        }
+
+        var ago = span < TimeSpan.FromHours(1) ? UiLanguage.Format(Strings.Duration_Minutes, (int)span.TotalMinutes)
+            : span < TimeSpan.FromDays(1) ? UiLanguage.Format(Strings.Duration_Hours, (int)span.TotalHours)
+            : Days((int)span.TotalDays);
+        return UiLanguage.Format(Strings.LastSeen_Ago, ago);
+    }
+
     public static string Days(int days) => UiLanguage.Format(days == 1 ? Strings.Duration_OneDay : Strings.Duration_Days, days);
 
     /// <summary>"11 月 13 日", with the year when it is not this year.</summary>

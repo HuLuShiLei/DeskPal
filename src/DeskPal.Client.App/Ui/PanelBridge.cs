@@ -159,7 +159,9 @@ public sealed class PanelBridge
             AccountIdle.Normalize(_settings.IdleMinutes),
             SwitchDelay.Normalize(_settings.SwitchDelaySeconds),
             new PersonalView(_personal.AccountSync, _personal.Folder, _personal.FolderUnavailable),
-            _provider?.View),
+            _provider?.View,
+            ServerAddress.Normalize(_settings.ServerUrl) ?? _settings.ServerUrl,
+            ServerAddress.Shown(_settings.ServerUrl)),
         WhatsNew = _whatsNew.Pending,
         Pinned = _pins.Users,
         MemberOrder = _rooms.SelectedRoom is { } selected && _settings.MemberOrder.TryGetValue(selected.Id, out var order) ? order : [],
@@ -173,6 +175,7 @@ public sealed class PanelBridge
         FolderMode = _folder.Mode,
         FolderPath = _folder.Folder,
         Client = _platform.Name,
+        SignupInvitesEnabled = _settings.SignupInvitesEnabled,
     });
 
     /// <summary>Runs on the UI thread.</summary>
@@ -680,28 +683,19 @@ public sealed class PanelBridge
                 return CommandResult.Success;
             }
 
-            case "signupInvites.list":
-                return new CommandResult(true, Data: SignupInviteItems(await _api.GetSignupInvitesAsync()));
-
-            case "signupInvites.create":
-            {
-                var invite = await _api.CreateSignupInviteAsync();
-                _platform.CopyText(invite.Code);
-                return new CommandResult(true, Data: new
+            case "signupInvites.list" or "signupInvites.create" or "signupInvites.revoke":
+                try
                 {
-                    code = invite.Code,
-                    message = Strings.SignupInvite_Copied,
-                    items = SignupInviteItems(await _api.GetSignupInvitesAsync()),
-                });
-            }
+                    return await SignupInvitesAsync(c);
+                }
+                catch (ApiException ex)
+                {
+                    return SignupInviteFailure(ex);
+                }
 
             case "signupInvites.copy":
                 _platform.CopyText(c.String("code"));
                 return CommandResult.Success;
-
-            case "signupInvites.revoke":
-                await _api.RevokeSignupInviteAsync(c.String("code"));
-                return new CommandResult(true, Data: SignupInviteItems(await _api.GetSignupInvitesAsync()));
 
             case "settings.autoStart":
                 _platform.SetAutoStart(c.Bool("enabled"));
@@ -877,6 +871,47 @@ public sealed class PanelBridge
                 return CommandResult.Fail(UiLanguage.Format(Strings.Error_Unsupported, c.Type));
         }
     }
+
+    /// <summary>list takes status (unused or used); create and revoke answer with the unused list, which the page then shows.</summary>
+    private async Task<CommandResult> SignupInvitesAsync(WebCommand c)
+    {
+        switch (c.Type)
+        {
+            case "signupInvites.list":
+            {
+                var status = c.OptionalString("status") == SignupInviteDto.StatusUsed ? SignupInviteDto.StatusUsed : SignupInviteDto.StatusUnused;
+                return new CommandResult(true, Data: SignupInviteItems(await _api.GetSignupInvitesAsync(status)));
+            }
+
+            case "signupInvites.create":
+            {
+                var invite = await _api.CreateSignupInviteAsync();
+                _platform.CopyText(invite.Code);
+                return new CommandResult(true, Data: new
+                {
+                    code = invite.Code,
+                    message = Strings.SignupInvite_Copied,
+                    items = SignupInviteItems(await _api.GetSignupInvitesAsync(SignupInviteDto.StatusUnused)),
+                });
+            }
+
+            default:
+                await _api.RevokeSignupInviteAsync(c.String("code"));
+                return new CommandResult(true, Data: SignupInviteItems(await _api.GetSignupInvitesAsync(SignupInviteDto.StatusUnused)));
+        }
+    }
+
+    /// <summary>
+    /// The page needs to tell some failures apart, so data.reason carries them: disabled (the server turned signup invites off
+    /// and answers 404 without a code), notAdmin, or used (revoking a code someone just signed up with).
+    /// </summary>
+    internal static CommandResult SignupInviteFailure(ApiException ex) => ex switch
+    {
+        { Status: 404, Code: null } => new CommandResult(false, Strings.SignupInvite_Disabled, new { reason = "disabled" }),
+        { Status: 403, Code: ApiErrorCodes.NotAdmin } => new CommandResult(false, ex.Message, new { reason = "notAdmin" }),
+        { Status: 409, Code: ApiErrorCodes.SignupCodeUsed } => new CommandResult(false, ex.Message, new { reason = "used" }),
+        _ => CommandResult.Fail(ex.Message),
+    };
 
     private static object[] SignupInviteItems(List<SignupInviteDto> invites) => invites
         .Select(i => (object)new

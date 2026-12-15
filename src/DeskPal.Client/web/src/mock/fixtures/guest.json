@@ -12,13 +12,14 @@
       "tone": "away"
     },
     "source": null,
-    "visible": "暂停分享",
+    "visible": "暂离",
     "paused": true,
     "pending": null,
     "meta": "已持续 5 分钟",
     "full": null,
     "userId": "00000000-0000-0000-0000-00000000a11c",
-    "client": "windows"
+    "client": "windows",
+    "seenAs": "房间成员看到「暂离」"
   },
   "rooms": [
     {
@@ -54,7 +55,7 @@
         "detail": null,
         "tone": "offline"
       },
-      "meta": "",
+      "meta": "2 小时前在线",
       "pinned": false,
       "blocked": false,
       "shareStats": false,
@@ -215,7 +216,9 @@
         "media"
       ],
       "folder": "C:\\Users\\alice\\AppData\\Roaming\\DeskPal\\plugins"
-    }
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
   },
   "myRules": [],
   "unclassified": [],
@@ -261,5 +264,6 @@
       "pattern": "病历",
       "label": "标题含 · 病历"
     }
-  ]
+  ],
+  "signupInvites": false
 }

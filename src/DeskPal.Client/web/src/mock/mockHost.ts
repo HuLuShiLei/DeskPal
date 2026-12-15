@@ -73,6 +73,7 @@ function crowd(L: (zh: string, en: string) => string): MemberItem[] {
     member(5, "Ares Wang", L("正在浏览网页", "Browsing the web"), "browse", "help.github.com", "GitHub Help: GitHub Documentation, guides and API reference for everything", L("刚刚开始", "Just started"), "mac", { shareStats: true }),
     member(6, "池鱼", L("在聊天", "Chatting"), "chat", "QQ", null, L("刚刚开始", "Just started"), "windows"),
     member(7, "Mallory", L("已屏蔽", "Blocked"), "offline", null, null, "", null, { blocked: true, online: false }),
+    member(8, "Kim Christopher", L("离线", "Offline"), "offline", null, null, L("365 天前在线", "Last seen 365 days ago"), null),
   ];
 }
 
@@ -104,6 +105,34 @@ export function createMockTransport(params: URLSearchParams): Transport {
   if (personalSample === "account") state.settings.personal = { accountSync: true, folder: null, folderUnavailable: false };
   else if (personalSample === "folder" || personalSample === "unavailable")
     state.settings.personal = { accountSync: false, folder: folderPath, folderUnavailable: personalSample === "unavailable" };
+  // 已保存的服务器地址。默认没有（全新安装）；&server=saved：https 地址；&server=http：局域网的 http 地址；&server=long：很长的地址（看单行省略）。
+  // 设置页不带参数时用样例里的地址。显示形式和 C# 的 ServerAddress.Shown 一致。
+  const serverSample = params.get("server");
+  const savedServer =
+    { saved: "https://deskpal.example.com", http: "http://192.168.1.20:5180", long: "https://deskpal-selfhosted.internal.example-company.com:8443/deskpal" }[
+      serverSample ?? ""
+    ] ?? "";
+  const shownServer = (url: string) => url.replace(/^https:\/\//, "");
+  if (savedServer) {
+    state.settings.server = savedServer;
+    state.settings.serverShown = shownServer(savedServer);
+  }
+  // 登录页提交时模拟探测（地址已由页面拼好）：空、含 ftp://、含 unreachable、含 notdeskpal、含 redirect 各返回一种报错。
+  const probeError = (submitted: unknown) => {
+    const url = (typeof submitted === "string" ? submitted : savedServer).trim();
+    if (!url) return L("请输入服务器地址。", "Enter a server address.");
+    if (/ftp:\/\//i.test(url))
+      return L("服务器地址格式不正确。仅支持 http:// 和 https:// 开头的地址。", "The server address isn't valid. Only http:// and https:// addresses are supported.");
+    if (url.includes("unreachable"))
+      return L("无法连接此服务器。请检查服务器地址和网络后重试。", "Can't reach this server. Check the address and your network, then try again.");
+    if (url.includes("notdeskpal")) return L("此地址不是 DeskPal 服务器。请检查服务器地址。", "This address isn't a DeskPal server. Check the address.");
+    if (url.includes("redirect"))
+      return L(
+        "此服务器要求改用其他地址。请检查协议（http:// 或 https://）和服务器地址。",
+        "This server redirects to a different address. Check the protocol (http:// or https://) and the server address.",
+      );
+    return null;
+  };
   const fail = params.has("fail");
   const login = params.get("page") === "login";
   const card = params.get("page") === "card";
@@ -121,10 +150,35 @@ export function createMockTransport(params: URLSearchParams): Transport {
     });
 
   const room = (id: unknown) => state.rooms.find((r) => r.id === id);
-  let signupInvites: SignupInviteItem[] = [
-    { code: "P4W8N2KD", used: false, text: L("11 月 13 日 17:40 生成", "Created Nov 13, 17:40") },
-    { code: "H3T9R6VB", used: true, text: L("Bob（bob）于 11 月 12 日 09:15 注册", "Used by Bob (bob) on Nov 12, 09:15") },
-  ];
+  // ?signup=empty|limit|slow|error|off|notAdmin：注册邀请码页为空、满 100 条、列表晚 1.5 秒返回、加载失败、服务器已关闭、已不是管理员。
+  const signupSample = params.get("signup");
+  let signupInvites: SignupInviteItem[] =
+    signupSample === "empty"
+      ? []
+      : signupSample === "limit"
+        ? Array.from({ length: 100 }, (_, i) => ({ code: `LIMIT${String(i).padStart(3, "0")}`, used: false, text: L("12 月 1 日 08:00 生成", "Created Dec 1, 08:00") }))
+        : [
+            { code: "Q7M3XK9D", used: false, text: L("12 月 15 日 18:02 生成", "Created Dec 15, 18:02") },
+            { code: "P4W8N2KD", used: false, text: L("12 月 14 日 17:40 生成", "Created Dec 14, 17:40") },
+            { code: "H3T9R6VB", used: true, text: L("Bob（bob）于 12 月 12 日 09:15 注册", "Used by Bob (bob) on Dec 12, 09:15") },
+            {
+              code: "M8C4KD7W",
+              used: true,
+              text: L("Christopher Montgomery（christopher_m）于 12 月 3 日 21:47 注册", "Used by Christopher Montgomery (christopher_m) on Dec 3, 21:47"),
+            },
+          ];
+  const signupBlocked = (): CommandResult | null =>
+    signupSample === "off"
+      ? { ok: false, error: L("此服务器已不再要求注册邀请码。重新启动 DeskPal 后不再显示此页。", "This server no longer requires signup invite codes. This page is hidden after DeskPal restarts."), data: { reason: "disabled" } }
+      : signupSample === "notAdmin"
+        ? { ok: false, error: L("只有管理员可以管理注册邀请码", "Only admins can manage signup invite codes"), data: { reason: "notAdmin" } }
+        : null;
+  const signupList = (used: boolean) => signupInvites.filter((i) => i.used === used);
+  // 注册页：?invite=required 时服务器要求注册邀请码；地址里含 invite 的服务器也要求。
+  const requireInvite = (submitted: unknown) => {
+    const url = typeof submitted === "string" ? submitted : savedServer;
+    return params.get("invite") === "required" || url.includes("invite");
+  };
   const newCode = () => Array.from({ length: 8 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
   const roomInvites = new Map<string, string>(state.selectedRoomId ? [[state.selectedRoomId, "K7Q2M9XA"]] : []);
   const inviteOf = (roomId: string) => roomInvites.get(roomId) ?? roomInvites.set(roomId, newCode()).get(roomId)!;
@@ -133,16 +187,37 @@ export function createMockTransport(params: URLSearchParams): Transport {
     if (fail) return { ok: false, error: L("服务器暂时不可用，请稍后再试", "The server is temporarily unavailable. Try again later.") };
     switch (m.type) {
       case "auth.login":
+        if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
         return m.password === "wrong"
           ? { ok: false, error: L("用户名或密码错误", "Incorrect user name or password") }
           : { ok: true, error: null };
-      case "auth.register":
-        return m.signupCode === "00000000"
-          ? { ok: false, error: L("注册邀请码无效或已被使用", "This signup invite code is invalid or has already been used") }
-          : { ok: true, error: null };
+      case "auth.register": {
+        if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
+        const data = { requireSignupInvite: requireInvite(m.serverUrl) };
+        if (data.requireSignupInvite && !String(m.signupCode ?? "").trim())
+          return { ok: false, error: L("此服务器要求填写注册邀请码。请向管理员索取。", "This server requires a signup invite code. Ask an admin for one."), data };
+        return data.requireSignupInvite && m.signupCode === "00000000"
+          ? {
+              ok: false,
+              error: L(
+                "注册邀请码无效或已被使用。请向管理员索取新的注册邀请码。",
+                "This signup invite code is invalid or has already been used. Ask an admin for a new one.",
+              ),
+              data,
+            }
+          : { ok: true, error: null, data };
+      }
+      case "server.info":
+        if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
+        return { ok: true, error: null, data: { requireSignupInvite: requireInvite(m.serverUrl) } };
       case "signupInvites.list":
-        return { ok: true, error: null, data: signupInvites };
+        if (signupBlocked()) return signupBlocked()!;
+        if (signupSample === "slow") await new Promise((r) => setTimeout(r, 1500));
+        if (signupSample === "error")
+          return { ok: false, error: L("无法连接服务器，请检查网络后重试", "Can't reach the server. Check your network and try again.") };
+        return { ok: true, error: null, data: signupList(m.status === "used") };
       case "signupInvites.create": {
+        if (signupBlocked()) return signupBlocked()!;
         const code = newCode();
         signupInvites = [{ code, used: false, text: L("刚刚生成", "Created just now") }, ...signupInvites];
         return {
@@ -151,10 +226,10 @@ export function createMockTransport(params: URLSearchParams): Transport {
           data: {
             code,
             message: L(
-              "注册邀请码已复制。一个注册邀请码只能注册一个账号，不会过期，没用之前可以在设置里作废。",
-              "Signup invite code copied. Each code registers one account and does not expire. You can revoke it in Settings until it is used.",
+              "已复制到剪贴板。每个注册邀请码只能注册一个账号，长期有效，使用前可以作废。",
+              "Copied to the clipboard. Each code registers one account, does not expire, and can be revoked until it is used.",
             ),
-            items: signupInvites,
+            items: signupList(false),
           },
         };
       }
@@ -162,8 +237,14 @@ export function createMockTransport(params: URLSearchParams): Transport {
         void navigator.clipboard.writeText(String(m.code)).catch(() => {});
         return { ok: true, error: null };
       case "signupInvites.revoke":
+        if (signupBlocked()) return signupBlocked()!;
+        // 第二个未使用的码模拟「作废时刚被人用掉」。
+        if (m.code === "P4W8N2KD") {
+          signupInvites = signupInvites.map((i) => (i.code === m.code ? { ...i, used: true, text: L("Dana（dana）于刚刚注册", "Used by Dana (dana) just now") } : i));
+          return { ok: false, error: L("此注册邀请码已被使用，无法作废", "This signup invite code has already been used and can't be revoked"), data: { reason: "used" } };
+        }
         signupInvites = signupInvites.filter((i) => i.code !== m.code);
-        return { ok: true, error: null, data: signupInvites };
+        return { ok: true, error: null, data: signupList(false) };
       case "room.select":
         state.selectedRoomId = (m.roomId as string | null) ?? null;
         Object.assign(
@@ -483,6 +564,8 @@ export function createMockTransport(params: URLSearchParams): Transport {
             type: "login",
             userName: "alice",
             notice: params.has("signedOut") ? L("账号已在另一台电脑登录，这台电脑已退出。请重新登录。", "Your account was signed in on another computer, so this one was signed out. Sign in again to continue.") : null,
+            server: savedServer,
+            serverShown: shownServer(savedServer),
           });
         else if (card) {
           const member = state.members[0];

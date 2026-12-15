@@ -62,6 +62,9 @@ public sealed record PanelInput
 
     /// <summary>This computer's client, one of <see cref="ClientKinds"/>.</summary>
     public string? Client { get; init; }
+
+    /// <summary>The server requires signup invites (copy from the last sign-in or start).</summary>
+    public bool SignupInvitesEnabled { get; init; }
 }
 
 public static class PanelStateBuilder
@@ -115,7 +118,8 @@ public static class PanelStateBuilder
             input.WhatsNew,
             input.ShowUsage ? Usage(input) : null,
             UiLanguage.Current,
-            input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList());
+            input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList(),
+            input.Settings.IsAdmin && input.SignupInvitesEnabled);
     }
 
     private static string NoTitleLabel(NoTitleRule rule) => UiLanguage.Format(rule.Kind switch
@@ -170,7 +174,7 @@ public static class PanelStateBuilder
             var snapshot = input.PresenceOf(room.Id, m.UserId);
             var online = snapshot is not null && snapshot.State != PresenceState.Offline;
             var view = snapshot is null ? new PresenceView(Strings.State_Offline, null, null) : PresenceFormatter.Format(snapshot);
-            var meta = online ? Lasted(snapshot!.Since, input.Now) : "";
+            var meta = snapshot is null ? "" : online ? Lasted(snapshot.Since, input.Now) : PresenceFormatter.LastSeen(snapshot.Since, input.Now);
             return new MemberItem(
                 m.UserId,
                 m.DisplayName,
@@ -236,7 +240,7 @@ public static class PanelStateBuilder
         string? visible = null;
         if (room is not null && input.Committed is { } committed)
         {
-            var filtered = PrivacyFilter.Apply(committed, input.PrivacyOf(room.Id));
+            var filtered = PrivacyFilter.ForRoom(committed, input.PrivacyOf(room.Id));
             visible = PresenceFormatter.OneLine(PresenceFormatter.Format(filtered));
         }
 
@@ -250,7 +254,8 @@ public static class PanelStateBuilder
             current is null ? null : Lasted(current.Since, input.Now),
             Full(shownPresence),
             input.MyUserId,
-            input.Client);
+            input.Client,
+            input.Paused && room is not null ? UiLanguage.Format(Strings.Me_SeenAs, Strings.State_Away) : null);
     }
 
     /// <summary>My own status without the privacy filter. Never sent; the panel shows it only on hover.</summary>

@@ -346,6 +346,40 @@ public sealed class RoomServiceTests : IDisposable
         Assert.Equal(0, await _db.RoomBlocks.CountAsync());
     }
 
+    [Fact]
+    public async Task Last_seen_times_follow_blocks_and_are_deleted_with_the_membership()
+    {
+        var room = await CreateFullRoomAsync();
+        var invite = (await _rooms.CreateInviteAsync(_alice, room)).Value!;
+        await _rooms.JoinAsync(_carol, invite.Code);
+        Assert.Empty(await _rooms.GetLastSeenForAsync(room, _carol));
+
+        var aliceLeft = _time.Now;
+        await _rooms.SetLastSeenAsync(room, _alice, aliceLeft);
+        await _rooms.SetLastSeenAsync(room, _bob, aliceLeft.AddMinutes(5));
+        Assert.Equal(new Dictionary<Guid, DateTimeOffset> { [_alice] = aliceLeft, [_bob] = aliceLeft.AddMinutes(5) }, await _rooms.GetLastSeenForAsync(room, _carol));
+
+        // alice 不在房间时屏蔽 carol：carol 看到的停在 alice 离开的时间，alice 之后再来也不变；alice 看 carol 不给时间。
+        _time.Now = _time.Now.AddHours(1);
+        await _rooms.BlockAsync(_alice, room, _carol, inRoom: false);
+        await _rooms.SetLastSeenAsync(room, _alice, _time.Now.AddHours(2));
+        await _rooms.SetLastSeenAsync(room, _carol, _time.Now);
+        Assert.Equal(aliceLeft, (await _rooms.GetLastSeenForAsync(room, _carol))[_alice]);
+        Assert.False((await _rooms.GetLastSeenForAsync(room, _alice)).ContainsKey(_carol));
+
+        // bob 在房间里屏蔽 carol：停在屏蔽那一刻。
+        await _rooms.BlockAsync(_bob, room, _carol, inRoom: true);
+        Assert.Equal(_time.Now, (await _rooms.GetLastSeenForAsync(room, _carol))[_bob]);
+
+        // alice 退出再加入：记录随成员关系删除，旧的屏蔽时间早于新的加入时间，不再给出。
+        await _rooms.TransferOwnerAsync(_alice, room, _bob);
+        await _rooms.LeaveAsync(_alice, room);
+        _time.Now = _time.Now.AddHours(3);
+        await _rooms.JoinAsync(_alice, (await _rooms.GetInviteAsync(_bob, room)).Value!.Code);
+        Assert.Null(await _db.RoomMembers.Where(m => m.RoomId == room && m.UserId == _alice).Select(m => m.LastSeenAt).SingleAsync());
+        Assert.False((await _rooms.GetLastSeenForAsync(room, _carol)).ContainsKey(_alice));
+    }
+
     private async Task<Guid> CreateFullRoomAsync()
     {
         var room = (await _rooms.CreateAsync(_alice, "Home")).Value!;

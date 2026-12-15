@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using DeskPal.Client.Core.Classification;
 using DeskPal.Client.Core.Presence;
@@ -29,9 +30,98 @@ public class PanelStateBuilderTests
         var carol = state.Members[1];
         Assert.False(carol.Online);
         Assert.Equal("离线", carol.View.Headline);
-        Assert.Equal("", carol.Meta);
+        Assert.Equal("3 小时前在线", carol.Meta);
         Assert.False(carol.Pinned);
         Assert.Null(state.EmptyHint);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void Signup_invites_page_needs_an_admin_on_a_server_that_requires_them(bool admin, bool enabled, bool shown)
+    {
+        var input = PanelSamples.Default() with { SignupInvitesEnabled = enabled };
+        input = input with { Settings = input.Settings with { IsAdmin = admin } };
+
+        Assert.Equal(shown, PanelStateBuilder.Build(input).SignupInvites);
+    }
+
+    [Theory]
+    [InlineData(30, "刚刚在线", "Last seen just now")]
+    [InlineData(-90, "刚刚在线", "Last seen just now")]
+    [InlineData(60, "1 分钟前在线", "Last seen 1 min ago")]
+    [InlineData(59 * 60 + 59, "59 分钟前在线", "Last seen 59 min ago")]
+    [InlineData(3600, "1 小时前在线", "Last seen 1 h ago")]
+    [InlineData(5 * 3600 + 59 * 60, "5 小时前在线", "Last seen 5 h ago")]
+    [InlineData(86400, "1 天前在线", "Last seen 1 day ago")]
+    [InlineData(3 * 86400 + 23 * 3600, "3 天前在线", "Last seen 3 days ago")]
+    [InlineData(365 * 86400, "365 天前在线", "Last seen 365 days ago")]
+    public void An_offline_member_shows_how_long_ago_they_were_in_the_room(int secondsAgo, string zh, string en)
+    {
+        var input = PanelSamples.Default() with
+        {
+            PresenceOf = (_, user) => user == PanelSamples.Carol ? PresenceSnapshot.Offline(PanelSamples.Now.AddSeconds(-secondsAgo)) : null,
+        };
+
+        Assert.Equal(zh, PanelStateBuilder.Build(input).Members.Single(m => m.Name == "Carol").Meta);
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal(en, PanelStateBuilder.Build(input).Members.Single(m => m.Name == "Carol").Meta);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
+    public void The_last_seen_time_moves_on_without_a_new_message_and_is_empty_without_a_record()
+    {
+        var left = PanelSamples.Now;
+        var input = PanelSamples.Default() with
+        {
+            PresenceOf = (_, user) => user == PanelSamples.Carol ? PresenceSnapshot.Offline(left) : null,
+        };
+        string CarolAt(DateTimeOffset now) => PanelStateBuilder.Build(input with { Now = now }).Members.Single(m => m.Name == "Carol").Meta;
+
+        Assert.Equal("刚刚在线", CarolAt(left.AddSeconds(59)));
+        Assert.Equal("1 分钟前在线", CarolAt(left.AddMinutes(1)));
+        Assert.Equal("2 小时前在线", CarolAt(left.AddHours(2).AddMinutes(30)));
+
+        var never = PanelStateBuilder.Build(input with { PresenceOf = (_, _) => null }).Members.Single(m => m.Name == "Carol");
+        Assert.Equal(("离线", ""), (never.View.Headline, never.Meta));
+    }
+
+    [Fact]
+    public void Members_cannot_tell_paused_sharing_from_away()
+    {
+        var since = PanelSamples.Now.AddMinutes(-25);
+        var profile = new PrivacyProfile { Levels = { [ActivityCategory.Work] = PrivacyLevel.Detail } };
+        var paused = PrivacyFilter.ForRoom(new CommittedPresence(new LocalPresence(PresenceState.Paused, ActivityCategory.None, null, null), since), profile);
+        var away = PrivacyFilter.ForRoom(new CommittedPresence(new LocalPresence(PresenceState.Away, ActivityCategory.None, null, null), since), profile);
+        MemberItem Bob(PresenceSnapshot snapshot) => PanelStateBuilder.Build(PanelSamples.Default() with
+        {
+            PresenceOf = (_, user) => user == PanelSamples.Bob ? snapshot with { Client = ClientKinds.Windows } : null,
+        }).Members.Single(m => m.Name == "Bob");
+
+        Assert.Equal(Bob(away), Bob(paused));
+        Assert.Equal(("暂离", "已持续 25 分钟"), (Bob(paused).View.Headline, Bob(paused).Meta));
+    }
+
+    [Fact]
+    public void Paused_sharing_tells_me_the_room_sees_away()
+    {
+        var me = PanelStateBuilder.Build(PanelSamples.Guest()).Me;
+        Assert.Equal("暂停分享", me.View.Headline);
+        Assert.Equal("房间成员看到「暂离」", me.SeenAs);
+        Assert.Equal("暂离", me.Visible);
+
+        Assert.Null(PanelStateBuilder.Build(PanelSamples.Guest() with { SelectedRoom = null }).Me.SeenAs);
+        Assert.Null(PanelStateBuilder.Build(PanelSamples.Default()).Me.SeenAs);
     }
 
     [Fact]
@@ -280,7 +370,7 @@ public class PanelStateBuilderTests
         var dave = Assert.Single(state.Members);
         Assert.True(dave.IsOwner);
         Assert.False(dave.Online);
-        Assert.Equal("", dave.Meta);
+        Assert.Equal("2 小时前在线", dave.Meta);
         Assert.Equal("暂停分享", state.Me.View.Headline);
         Assert.True(state.Me.Paused);
         Assert.Null(state.Me.Full);

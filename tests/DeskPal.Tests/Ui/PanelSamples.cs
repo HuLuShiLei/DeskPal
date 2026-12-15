@@ -45,6 +45,8 @@ public static class PanelSamples
         ShareUsage: true,
         Theme: "system",
         Personal: new PersonalView(AccountSync: false),
+        Server: "https://deskpal.example.com",
+        ServerShown: ServerAddress.Shown("https://deskpal.example.com"),
         Plugins: new PluginsView(
             [
                 new PluginView("user:qq-chat.ps1", "QQ 会话", "0.1", Official: false, Enabled: true,
@@ -103,6 +105,7 @@ public static class PanelSamples
                 Since = Now.AddMinutes(-12),
                 Client = ClientKinds.Mac,
             },
+            [(MyRoom, Carol)] = PresenceSnapshot.Offline(Now.AddHours(-3).AddMinutes(-20)),
         };
         var local = new LocalPresence(PresenceState.Working, ActivityCategory.Work, "Cursor", "plan.md - idea1 - Cursor");
         var earlier = new LocalPresence(PresenceState.Other, ActivityCategory.Other, "Cursor", "roadmap.md - idea1 - Cursor");
@@ -134,6 +137,7 @@ public static class PanelSamples
                 new UnclassifiedApp(RuleKind.Process, "snipaste", "Snipaste", TimeSpan.FromMinutes(7)),
             ],
             Settings = Settings with { IsAdmin = true },
+            SignupInvitesEnabled = true,
             Pinned = [Bob],
             Now = Now,
             ShowUsage = true,

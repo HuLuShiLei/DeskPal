@@ -37,7 +37,7 @@ flowchart LR
 
 1. 插件提供事实：每个平台的官方插件（原来的采集器）和用户放进插件文件夹的插件。`ProviderHost` 按插件列表决定每一项事实用谁的（见下文「插件」），只把被采用的发布到 `ActivityBus`（基于 Channel 的一对多广播）。
 2. `PresenceCoordinator` 把信号合并进 `ActivitySnapshot`，分类后得到 `LocalPresence`，交给防抖器。
-3. 防抖器提交 `CommittedPresence` 以后，只按当前进入的房间做隐私过滤并发布。切换房间时，先给上一个房间发离线，再给当前房间发状态。已加入但没进入的房间留在列表里，再次进入不用邀请码。选「无房间」（`AppSettings.NoRoom`，或一个房间都没有）时 `RoomState.SelectedRoom` 为 null，所有房间都收到离线，之后不发布状态；选择、创建或加入房间时清除。分类和房间无关，切换房间不改变分类结果。
+3. 防抖器提交 `CommittedPresence` 以后，只按当前进入的房间做隐私过滤并发布。切换房间时，先给上一个房间发 `presence.leave`（Server 记时间并生成离线），再给当前房间发状态。发布前经 `PrivacyFilter.ForRoom`：暂停分享换成只带 `Since` 的 `Away`，房间成员、置顶小卡片、插件都分辨不出和真的暂离有什么不同；本机状态、防抖和使用统计仍按暂停处理（2026-12-15，HL-19）。已加入但没进入的房间留在列表里，再次进入不用邀请码。选「无房间」（`AppSettings.NoRoom`，或一个房间都没有）时 `RoomState.SelectedRoom` 为 null，客户端给每个房间发 `presence.leave`（只有本次连接进入过的房间会生成离线），之后不发布状态；选择、创建或加入房间时清除。分类和房间无关，切换房间不改变分类结果。
 4. Server 只检查发送者是否为该房间的成员，然后转发给同一 Group 的其他连接，并把最新状态缓存在内存里。
 
 ## 插件
@@ -163,15 +163,15 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 窗口 | 文件 | 内容 |
 |---|---|---|
-| 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、夜间模式、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
-| 登录 | `Ui/LoginWindow.cs` | 登录和注册。在 Room、Hub 等服务启动之前显示，所以是单独的窗口 |
+| 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页，管理员在服务器要求注册邀请码时（`PanelState.SignupInvites`）在规则和设置之间多一页「邀请码」：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、外观、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）、邀请码（页面标题「注册邀请码」：按未使用、已使用筛选，生成、复制、作废；列表不在 `PanelState` 里，由 `signupInvites.list` 按 `status` 取，管理接口返回 404 时整页换成「已不再要求」的提示）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
+| 登录 | `Ui/LoginWindow.cs` | 登录和注册，可以填写服务器地址。在 Room、Hub 等服务启动之前显示，所以是单独的窗口 |
 | 置顶小卡片 | `Ui/MemberCards.cs`、`Ui/MemberCardWindow.cs`、`PinnedMembers`（Client.Core） | 状态页成员行的大头针把该成员置顶到桌面，每人一张 280×84 的卡片（`index.html?page=card`），人数不限。卡片总在最前，不显示在任务栏，不抢焦点；从屏幕右上角往下排，整张可以拖动，双击打开面板，点 × 取消置顶。内容是头像、名字、已持续多久、状态标签，应用名和详情合成一行（C# 算好放在 `card` 消息里）。置顶只存在内存里，属于置顶时所在的房间：切换房间、选「无房间」、该成员退出、被踢出或被我屏蔽时移除，再进入也不恢复，重启后也没有 |
 
 外观按 Windows 11 桌面程序做，不像网页：
 
 - 没有系统标题栏。`Ui/WindowFrame.cs` 用 `WindowChrome`（`CaptionHeight` 0、`GlassFrameThickness` 0）去掉标题栏但保留窗口边框，并通过 DWM 要求圆角，Windows 11 上仍有圆角和阴影。
 - 标题栏画在页面里（`TitleBar`）：CSS `app-region: drag` 的区域可以拖动窗口，依赖 WebView2 的 `IsNonClientRegionSupportEnabled`；最小化按钮发 `window.minimize`。面板的关闭按钮按 `CloseAction` 处理：`ask` 先在页面里选择，`minimize` 发 `window.minimize`，`tray` 发 `window.close`（面板只隐藏，不退出），`quit` 发 `window.quit`（和托盘菜单的「退出」相同，停止后台服务后退出）。登录窗口的关闭直接发 `window.close`。
-- 颜色默认跟随系统的浅色、深色模式。设置里的「夜间模式」可以改成固定浅色或固定深色，选择记在 `settings.json`。WPF 窗口背景使用同一次选择；跟随系统时仍读注册表 `AppsUseLightTheme`，避免加载时闪白。图标用 Segoe Fluent Icons；开关、设置行、菜单、对话框按 Windows 11 的控件样式写。
+- 颜色默认跟随系统的浅色、深色模式。设置里的「外观」可以改成固定浅色或固定深色，选择记在 `settings.json`。WPF 窗口背景使用同一次选择；跟随系统时仍读注册表 `AppsUseLightTheme`，避免加载时闪白。图标用 Segoe Fluent Icons；开关、设置行、菜单、对话框按 Windows 11 的控件样式写。
 - 页面不能选中文字（输入框和 `.selectable` 除外），不显示手形光标，只在键盘操作时显示焦点框；关闭了缩放、滑动导航、自动填充和保存密码。
 - 没有 WebView2 Runtime 时，面板退回一个 WPF 提示窗口，可以拖动和关闭。
 
@@ -188,13 +188,21 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 方向 | 消息 |
 |---|---|
-| 宿主 → 页面 | `state`（完整的 `PanelState`，变化后最多每 200 毫秒推一次）、`result{id, ok, error, data}`、`dialog{id, kind, message}`、`login{userName, notice}`（不带服务器地址，登录页不显示也不能修改，地址只在 `settings.json` 的 `serverUrl`） |
+| 宿主 → 页面 | `state`（完整的 `PanelState`，变化后最多每 200 毫秒推一次）、`result{id, ok, error, data}`、`dialog{id, kind, message}`、`login{userName, notice, server, serverShown}`（`server` 是已保存的地址，全新安装为空；`serverShown` 是显示形式，见「服务器地址」） |
 | 页面 → 宿主，要回复 | `{id, type, ...}`：`room.*`、`presence.pause / correct / resetCorrection`、`rules.set / delete`、`stats.query / app / export / import / clear`、`noTitle.add / remove`、`personal.sync.enable / disable`、`personal.folder.choose / stop`、`personal.export / import`、`settings.autoStart / topmost / shareUsage / theme / closeAction / language`、`update.check / beta / restart`、`changelog.seen`、`logs.open`、`auth.login / register / logout` |
 | 页面 → 宿主，不回复 | `ready`、`dialog.answer{dialogId, ok}`、`window.minimize`、`window.close`、`window.quit` |
 
 `PanelState` 由 `PanelStateBuilder` 在 Client.Core 里生成，界面上的文字（连接状态、空提示、识别方式（悬停问号显示）、待提交状态、我的分类、待归类）都在 C# 里算好。状态页不显示「房间成员看到」，页面只负责显示。页面写「房间」，不写 Room。`PanelFixtureTests` 把几组样例按中文、英文各序列化一份到 `web/src/mock/fixtures/` 和 `fixtures/en/`，不一致就失败，改了 `PanelState` 或文案后用 `DESKPAL_UPDATE_FIXTURES=1` 运行测试更新。
 
-在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页，发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
+### 服务器地址
+
+- 只在登录页改，没有内置默认值：全新安装时登录页地址为空、必填；老版本升级保留 `settings.json` 里的 `serverUrl`，已登录的直接进面板。已登录时设置页「账号」只读显示，换服务器要先退出登录。只记一个地址，不做历史列表。
+- 规范化（`ServerAddress.Normalize`，Client.Core）：去掉首尾空格和末尾 `/`；没写协议补 `https://`；只接受 `http`、`https`，允许端口和路径前缀，不接受用户名密码、查询串和 `#`。显示形式（`ServerAddress.Shown`）去掉 `https://`，`http://` 和路径前缀保留，由 C# 算好传给页面（登录页的 `login` 消息、`SettingsView.Server`/`ServerShown`）。
+- 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」；3xx 报「此服务器要求改用其他地址」，探测不跟随重定向（跟随的话会存下原地址，之后登录的 POST 遇到 301、302 会被改成 GET）。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。探测结果里的 `requireSignupInvite` 随命令结果（`data`）返回给页面；注册时服务器要求注册邀请码而没填（或只有空格），不发注册请求，直接返回 `auth.signupCodeRequired` 的文案。
+- 注册页的「注册邀请码」输入框只在最近一次取到的 `requireSignupInvite` 为 true 时显示，没取到或取失败不显示。页面发 `server.info`（`serverUrl` 不传时用已保存的地址，不保存）：打开登录页且有已保存地址时、地址框改过后失去焦点时各取一次，只采用最后一次的结果；登录、注册的结果也会更新它。登录窗口只在登录或注册成功（`ClientStartup.SignsIn`）时关闭。
+- 不同服务器的账号数据天然分开：使用统计、个人数据都按 Server 发的 `UserId` 存放。退出登录会重启客户端，Hub 和接口都用新地址。
+
+在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?signup=empty|limit|slow|error|off|notAdmin` 让注册邀请码页为空、满 100 条、列表晚 1.5 秒返回、加载失败、服务器已关闭、已不是管理员（作废 `P4W8N2KD` 模拟作废时刚被用掉），`?fail` 让所有命令失败，`?page=login` 打开登录页（默认没有已保存地址；`&server=saved|http|long` 换成已保存的 https 地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、含 `ftp://`、含 `unreachable`、含 `notdeskpal`、含 `redirect` 分别返回对应报错；`&invite=required` 或地址里含 `invite` 时服务器要求注册邀请码），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
 
 ## 使用统计
 
@@ -240,18 +248,18 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 - 默认值：`Work`、`Meeting`、`Communication` 为 `StateOnly`，其他类别为 `Category`。没有人默认开启 `Detail`。
 - 过滤在客户端完成，原始标题不经过 PrivacyFilter 就不会离开本机。
 - Envelope 的 `Enc` 字段预留给端到端加密，Server 不解析 Payload。`stats.response` 已经使用 `ecdh-p256-aesgcm`，其他消息仍是 `none`。
-- 每个房间另有「公开使用统计」开关（`ShareStats`，默认关）和可查看天数（`StatsDays`，1、3、7、30，默认 7）、是否包含暂停分享期间（`SharePausedStats`，默认关；关闭时 `UsageStates.HidePaused` 把暂停期间的记录换成 `Paused` 状态，不带类别、应用和标题），保存在同一份隐私配置里。统计按上面的类别级别降级：`StateOnly` 的类别只给状态，`Category` 不给标题。
+- 每个房间另有「公开使用统计」开关（`ShareStats`，默认关）和可查看天数（`StatsDays`，1、3、7、30，默认 7）、是否包含暂停分享期间（`SharePausedStats`，默认关；关闭时 `UsageStates.HidePaused` 把暂停期间的记录换成 `Away` 状态，不带类别、应用和标题，和真的暂离合在一起，2026-12-15 起，HL-19），保存在同一份隐私配置里。统计按上面的类别级别降级：`StateOnly` 的类别只给状态，`Category` 不给标题。
 
 ## REST 接口
 
-除注册、登录、`/health`、内置规则和规则库候选外都要求 `Authorization: Bearer <token>`。错误返回 `{ "code": "错误码", "args": { ... } }`，不带给用户看的文字，见「多语言」。
+除注册、登录、`/health`、`/api/server-info`、内置规则和规则库候选外都要求 `Authorization: Bearer <token>`。错误返回 `{ "code": "错误码", "args": { ... } }`，不带给用户看的文字，见「多语言」。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/auth/register` | 注册，返回 `AuthResponse`（含 token，有效期 30 天）。`Auth:RequireSignupInvite` 为 true 时必须带 `signupCode`：没填返回 400 `auth.signupCodeRequired`；不存在、已使用、已作废都返回 400 `auth.signupCodeInvalid`，不区分哪一种。创建账号和占用注册邀请码在同一个事务里，用条件更新占用，同一个码并发注册只有一个成功；用户名已被占用时不消耗注册邀请码。开关关闭时忽略 `signupCode` |
+| POST | `/api/auth/register` | 注册，返回 `AuthResponse`（含 token，有效期 30 天；和登录、`/api/me` 一样带 `IsAdmin` 和 `SignupInvitesEnabled`，后者是当前的 `Auth:RequireSignupInvite`，客户端存进 `settings.json`，两者都为 true 时显示「邀请码」页）。`Auth:RequireSignupInvite` 为 true 时必须带 `signupCode`：没填返回 400 `auth.signupCodeRequired`；不存在、已使用、已作废都返回 400 `auth.signupCodeInvalid`，不区分哪一种。创建账号和占用注册邀请码在同一个事务里，用条件更新占用，同一个码并发注册只有一个成功；用户名已被占用时不消耗注册邀请码。开关关闭时忽略 `signupCode` |
 | POST | `/api/auth/login` | 登录。同一账号同一时间只能在一台电脑上登录：每次登录（和注册）生成新的 `Users.SessionId` 并写进 token（`sid`），之前登录的电脑收到 `auth.sessionReplaced`，2 秒后断开，它的旧 token 之后一律返回 401。部署前发出、不带 `sid` 的 token 在该账号下次登录前仍然有效 |
 | GET | `/api/me` | 当前用户，含 `shareUsage`（空表示还没问过）和 `isAdmin`（用户名在 `Auth:AdminUserNames` 里，逗号分隔，不区分大小写）。登录、注册、改名的返回值同样带 `isAdmin` |
-| GET | `/api/admin/signup-invites` | 管理员查看注册邀请码（`SignupInviteDto`），不含已作废的；未使用的在前，最多 100 条。已使用的带使用者的用户名和显示名称。非管理员返回 403 `auth.notAdmin`，下面两个接口相同 |
+| GET | `/api/admin/signup-invites` | 管理员查看注册邀请码（`SignupInviteDto`），不含已作废的。`status=unused` 只列未使用的，`status=used` 只列已使用的，不传列全部，其他值 400；按生成时间倒序，最多 100 条。已使用的带使用者的用户名和显示名称。`Auth:RequireSignupInvite` 为 false 时返回 404（不分是否管理员）；为 true 时非管理员返回 403 `auth.notAdmin`。下面两个接口相同 |
 | POST | `/api/admin/signup-invites` | 管理员生成一个注册邀请码：8 位，字母表和房间邀请码相同，不过期 |
 | DELETE | `/api/admin/signup-invites/{code}` | 管理员作废一个未使用的注册邀请码，返回 204；已使用的返回 409 `auth.signupCodeUsed`，不存在或已作废返回 404 `auth.signupCodeInvalid` |
 | PUT | `/api/me/displayName` | 修改名称（`UpdateDisplayNameRequest`，去掉首尾空格后 1 到 20 个字符，允许重名）；名称有变化时给该用户所在的每个 Room 广播 `room.memberRenamed`，没有 Room 时只发给自己的连接 |
@@ -288,6 +296,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 | GET/PUT | `/api/rooms/{id}/privacy` | 我在该 Room 的隐私配置。`PrivacyProfileDto` 的 `shareStats`、`statsDays`、`sharePausedStats` 为空时保留原值；`statsDays` 只能是 1、3、7、30，否则返回 400。公开开关变化，或公开时天数变化，广播 `room.memberSharingChanged`。`RoomMemberDto` 带每个成员的 `shareStats`、`statsDays` |
 | GET | `/api/rules/builtin?version=N` | 内置规则和游戏库目录（`folders`）；版本相同时 `rules`、`folders` 为 null |
 | GET | `/api/rules/candidates` | 规则库候选（`RuleCandidatesResponse`），请求头 `X-DeskPal-Maintainer` 要等于 `Rules:MaintainerToken`，否则 404 |
+| GET | `/api/server-info` | 匿名。返回 `ServerInfoDto`：`product`（固定 `DeskPal`）和 `requireSignupInvite`（同 `Auth:RequireSignupInvite`）。登录页保存地址前用它确认是 DeskPal 的服务器 |
 | GET | `/health` | 健康检查，返回 `status` 和 `revision`（镜像构建时的 Git 提交号，本地运行为空） |
 
 ## Hub
@@ -296,7 +305,8 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 类型 | 发送方 | Payload | 说明 |
 |---|---|---|---|
-| `presence.update` | 客户端 | `PresenceSnapshot` | 客户端只向当前进入的房间发布，切换时向上一个房间发离线。Server 缓存最新一条；新连接会收到同房间其他人的缓存；最后一个连接断开时，Server 向该用户加入的每个房间广播 `Offline`。转发、补发缓存和离线广播都跳过与发送方互相屏蔽的成员（任一方屏蔽了另一方） |
+| `presence.update` | 客户端 | `PresenceSnapshot` | 客户端只向当前进入的房间发布。Server 缓存最新一条；本次连接第一次向某个房间发布时算「进入」，写 `RoomMembers.LastSeenAt`。新连接和新加入的成员会收到同房间其他人的缓存，没有缓存但有 `LastSeenAt` 的成员补发 `Offline(LastSeenAt)`（Server 重启后也能看到离线时长）。最后一个连接断开时，Server 只向该用户本次进入过、还没离开的房间广播 `Offline(断开时间)` 并写 `LastSeenAt`。转发、补发缓存和离线广播都跳过与发送方互相屏蔽的成员（任一方屏蔽了另一方）；被屏蔽的人连上时收到屏蔽者的 `Offline(RoomBlocks.BlockerLastSeenAt)` |
+| `presence.leave` | 客户端 | 无 | 我离开了这个房间（切换房间、选无房间）。Server 不转发原消息，不解析 Payload：该用户本次进入过这个房间时，写 `LastSeenAt`，以该用户名义缓存并广播 `Offline(现在)`；没进入过的房间忽略（客户端每次启动会给所有未进入的房间各发一次） |
 | `stats.request` | 客户端 | `StatsRequestPayload` | 只发给 `To` 指定的成员。双方都要是该房间成员、`To` 不是自己、没有互相屏蔽，每人每分钟最多 10 次，否则不转发也不报错 |
 | `stats.response` | 客户端 | `StatsResponsePayload`（`Enc` 为 `ecdh-p256-aesgcm`，或只带 `Error`） | 转发规则同 `stats.request`，不限次数 |
 | `room.memberSharingChanged` | Server | `RoomEventPayload(userId)` | 成员打开、关闭公开使用统计，或公开时改了天数。客户端重新拉取房间列表，更新统计按钮 |
@@ -316,11 +326,11 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 |---|---|
 | `Users` | Id、UserName（唯一）、DisplayName、PasswordHash（PBKDF2）、CreatedAt、ShareUsage（空表示还没问过）、SessionId（当前登录的会话，空表示升级后还没登录过）、StatsSyncEnabled、StatsSyncSalt、StatsSyncKeyCheck、StatsSyncRevision（使用统计同步，见「同步到服务器」）、PersonalSync（同步到账号，见「个人数据」）、IdleMinutes、Preferences |
 | `Rooms` | Id、Name、OwnerId、MaxMembers、CreatedAt |
-| `RoomMembers` | RoomId + UserId、Role、JoinedAt、PrivacyProfileJson（为空时用默认值） |
+| `RoomMembers` | RoomId + UserId、Role、JoinedAt、PrivacyProfileJson（为空时用默认值）、LastSeenAt（最后在这个房间的时间：进入和离开时写，同房间成员看到「x 前在线」；为空表示进入过之前没有记录，退出、被移出、解散时随成员关系删除，迁移 `AddRoomMemberLastSeen`，2026-12-15 用户确认存到 Server） |
 | `RoomInvites` | Code（唯一）、RoomId（唯一）、CreatedBy。每个房间一条，创建房间时生成，所有者重新生成时替换，不过期 |
 | `SignupInvites` | Code（唯一）、CreatedBy、CreatedAt、UsedBy、UsedAt、RevokedAt。注册邀请码，一个码注册一个账号，不过期 |
 | `RoomBans` | RoomId + UserId、BannedBy、BannedAt。生成新邀请码时删除，被踢出的人即可用新邀请码加入 |
-| `RoomBlocks` | RoomId + BlockerId + BlockedId、CreatedAt。成员之间的屏蔽，退出房间后保留，解散房间时级联删除 |
+| `RoomBlocks` | RoomId + BlockerId + BlockedId、CreatedAt、BlockerLastSeenAt（屏蔽时固定被屏蔽者看到的屏蔽者离线时间：屏蔽者当时在房间里取屏蔽时刻，否则取他的 `LastSeenAt`；之后不再变化。屏蔽者退出后重新加入，早于新加入时间的不再给出）。成员之间的屏蔽，退出房间后保留，解散房间时级联删除 |
 | `UserRules` | UserId + Kind + Pattern（唯一）、Category、Name、UpdatedAt。个人分类，只在开启同步到账号后写入 |
 | `UserNoTitleRules` | Id、UserId、Kind、Pattern、UpdatedAt。不记录标题的规则，只在开启同步到账号后写入，明文 |
 | `SharedRuleReports` | UserId + Pattern、Category、Name、ReportedAt。未开启同步到账号、同意分享的账号上报的应用个人分类，只用于规则库候选 |
@@ -330,7 +340,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 Server 启动时自动执行还没应用的迁移，部署不需要手动删除或重建数据库。
 
-实时状态、连接、在线情况只在内存里（`PresenceStore`、`ConnectionRegistry`），Server 重启后清空。
+实时状态、连接、在线情况、本次连接进入了哪些房间只在内存里（`PresenceStore`、`ConnectionRegistry`），Server 重启后清空。数据库里只有每个（房间，成员）最后在房间的时间（`RoomMembers.LastSeenAt`）。
 
 ## 客户端本地文件
 
@@ -338,7 +348,7 @@ Server 启动时自动执行还没应用的迁移，部署不需要手动删除�
 
 | 文件 | 内容 |
 |---|---|
-| `settings.json` | Server 地址（默认 `https://deskpal.hafuhafu.cn:36443`，界面上不显示也不能修改，联调时只能改这里）、当前用户、DPAPI 加密的 token、选中的 Room、是否为无房间（`noRoom`）、空闲和防抖参数、暂停分享、是否加入测试版（`includePrerelease`，空则沿用安装渠道）、是否分享使用数据（`shareUsage`，以 Server 为准）、关闭按钮（`closeAction`：`ask`、`minimize`、`tray`、`quit`）、本机设备号（`deviceId`，写进统计片段）、是否开启同步到账号（`personalSync`）、偏好设置的修改时间（`preferencesUpdatedAt`，同步文件夹用）、个人数据的同步文件夹（`personalFolder`）。旧版本的不记录标题（`noTitleRules`）在启动时迁移到 `personal\<userId>.json` 后清空 |
+| `settings.json` | Server 地址（`serverUrl`，没有内置默认值，全新安装为空；在登录页填写，探测成功后保存，见「服务器地址」；联调也可以直接改这里）、当前用户、DPAPI 加密的 token、选中的 Room、是否为无房间（`noRoom`）、空闲和防抖参数、暂停分享、是否加入测试版（`includePrerelease`，空则沿用安装渠道）、是否分享使用数据（`shareUsage`，以 Server 为准）、关闭按钮（`closeAction`：`ask`、`minimize`、`tray`、`quit`）、本机设备号（`deviceId`，写进统计片段）、是否开启同步到账号（`personalSync`）、偏好设置的修改时间（`preferencesUpdatedAt`，同步文件夹用）、个人数据的同步文件夹（`personalFolder`）。旧版本的不记录标题（`noTitleRules`）在启动时迁移到 `personal\<userId>.json` 后清空 |
 | `usage\<userId>.db` | 使用统计（SQLite），见「使用统计」。卸载不删除，可以在统计页清除 |
 | `usage\<userId>.sync-key` | 同步到服务器的盐和密钥（JSON，密钥用 DPAPI 加密）。关闭同步、发现已在别处关闭或 PIN 码已更换、退出登录时删除 |
 | `usage\<userId>.folder-sync` | 同步文件夹的路径、盐和密钥（JSON，密钥用 DPAPI 加密）。停止同步、发现文件夹已重新设置、退出登录时删除 |

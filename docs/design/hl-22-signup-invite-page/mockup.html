@@ -1,0 +1,214 @@
+<!doctype html>
+<!--
+  HL-22 注册邀请码：左侧导航的「邀请码」页、注册页的注册邀请码输入框。
+  直接引用项目真实样式 styles.css；本文件 <style> 里「新增样式」一段，开发照抄进 styles.css。
+  不带参数打开：所有状态并排（面板 400×600，登录页 380×640，中英文各一份）。
+  ?state=<名称> 只显示一个状态，可加 &lang=en、&theme=dark。
+  面板状态：unused | used | empty-unused | empty-used | switching | limit | off | error | nav-hidden
+  登录页状态：register-off | register-on | register-required
+  面板里可以直接单击「未使用 / 已使用」切换列表（只是演示，不发请求）。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>HL-22 注册邀请码 mockup</title>
+<link rel="stylesheet" href="../../../src/DeskPal.Client/web/src/styles.css" />
+<style>
+  /* ---- 新增样式（照抄进 styles.css） ---- */
+
+  /* 邀请码页：筛选用 .segmented，固定宽度靠左，不随内容区拉宽 */
+  .segmented.signup-filter { width: 200px; max-width: 100%; }
+  /* 切换筛选时，新列表回来之前旧列表变淡（和统计页 .stats-report.busy 一致） */
+  .signup-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; transition: opacity 0.15s; }
+  .signup-list.busy { opacity: 0.6; }
+
+  /* ---- 以下只用于 mockup 展示 ---- */
+  .page { animation: none; }
+  .mk-grid { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; background: #888; height: auto; overflow: auto; }
+  .mk-grid figure { margin: 0; }
+  .mk-grid figcaption { font: 13px sans-serif; color: #fff; margin-bottom: 6px; }
+  .mk-grid iframe { border: 0; background: var(--bg); display: block; }
+  html.mk-index, html.mk-index body { overflow: auto; height: auto; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const p = new URLSearchParams(location.search);
+const state = p.get("state");
+const en = p.get("lang") === "en";
+if (p.get("theme") === "dark") document.documentElement.classList.add("dark");
+
+const PANEL = ["unused", "used", "empty-unused", "empty-used", "switching", "limit", "off", "error", "nav-hidden"];
+const LOGIN = ["register-off", "register-on", "register-required"];
+if (!state) {
+  document.documentElement.classList.add("mk-index");
+  const fig = (s, extra, w, h) => `<figure><figcaption>${s}${extra ? " · en" : ""}</figcaption><iframe style="width:${w}px;height:${h}px" src="?state=${s}${extra}"></iframe></figure>`;
+  document.getElementById("app").outerHTML =
+    `<div class="mk-grid">` +
+    PANEL.flatMap((s) => [fig(s, "", 400, 600), fig(s, "&lang=en", 400, 600)]).join("") +
+    LOGIN.flatMap((s) => [fig(s, "", 380, 640), fig(s, "&lang=en", 380, 640)]).join("") +
+    `</div>`;
+} else {
+  render();
+}
+
+function render() {
+  // 文案表的中英文原文（和 README.md 文案表一致）
+  const T = en
+    ? {
+        home: "Home", stats: "Stats", rooms: "Rooms", rules: "Rules", invites: "Invites", settings: "Settings",
+        title: "Signup invite codes", create: "Create",
+        desc: "Required to create an account on this server. Each code registers one account, does not expire, and can be revoked until it is used.",
+        unused: "Unused", used: "Used",
+        emptyUnused: "No unused signup invite codes. Click \"Create\" to add one.",
+        emptyUsed: "No signup invite codes have been used yet.",
+        limit: "Showing the 100 most recently created codes.",
+        off: "This server no longer requires signup invite codes. This page is hidden after DeskPal restarts.",
+        error: "Can't reach the server. Check your network and try again.",
+        copy: "Copy", revoke: "Revoke",
+        loginTitle: "Create a DeskPal account", tagline: "Live status for your room", login: "Sign in", register: "Sign up",
+        server: "Server", change: "Change", userName: "User name", password: "Password", displayName: "Display name",
+        signupCode: "Signup invite code", signupCodeHint: "Ask an admin for one",
+        codeRequired: "This server requires a signup invite code. Ask an admin for one.",
+        account: "Account", general: "General",
+      }
+    : {
+        home: "首页", stats: "统计", rooms: "房间", rules: "规则", invites: "邀请码", settings: "设置",
+        title: "注册邀请码", create: "生成",
+        desc: "在此服务器注册新账号时需要填写。每个注册邀请码只能注册一个账号，长期有效，使用前可以作废。",
+        unused: "未使用", used: "已使用",
+        emptyUnused: "尚无未使用的注册邀请码。单击「生成」创建。",
+        emptyUsed: "尚无已使用的注册邀请码。",
+        limit: "仅显示最近生成的 100 个注册邀请码。",
+        off: "此服务器已不再要求注册邀请码。重新启动 DeskPal 后不再显示此页。",
+        error: "无法连接服务器。请检查网络后重试。",
+        copy: "复制", revoke: "作废",
+        loginTitle: "注册 DeskPal", tagline: "查看房间成员的实时状态", login: "登录", register: "注册",
+        server: "服务器", change: "更改", userName: "用户名", password: "密码", displayName: "显示名称",
+        signupCode: "注册邀请码", signupCodeHint: "向管理员索取",
+        codeRequired: "此服务器要求填写注册邀请码。请向管理员索取。",
+        account: "账号", general: "常规",
+      };
+
+  // ui.tsx 里的 SVG 图标（macOS、Linux 的画法）；invite 是新增的（Windows 字形 \uE8FA AddFriend）
+  const circle = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+  const person = (x, y) => `${circle(x, y, 2.3)}M${x - 4.3} ${y + 8.2}c0-2.4 1.9-4.3 4.3-4.3s4.3 1.9 4.3 4.3`;
+  const P = {
+    home: "M2 7.5 8 2.5l6 5M3.5 6.5V13.5h3.3v-4h2.4v4h3.3V6.5",
+    chart: "M2.5 13.5h11M4.5 11.2V8.2M7.7 11.2V4.6M10.9 11.2V6.6",
+    group: `${person(8, 4.5)}${circle(3.2, 6.6, 1.6)}${circle(12.8, 6.6, 1.6)}M1 12.5c0-1.6 1-2.8 2.4-3.1M15 12.5c0-1.6-1-2.8-2.4-3.1`,
+    filter: "M2.5 3h11L9.3 8v4.6l-2.6 1.4V8z",
+    invite: `${person(6, 5)}M12.5 4.2v4.6M10.2 6.5h4.6`,
+    settings: `${circle(8, 8, 2.2)}${circle(8, 8, 4.6)}M8 1.5v1.9M8 12.6v1.9M1.5 8h1.9M12.6 8h1.9M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3`,
+    add: "M8 3v10M3 8h10",
+    link: "M7 9.2a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9 6.8a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8",
+    copy: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3",
+    info: `${circle(8, 8, 6)}M8 7.2v4M8 4.9v.1`,
+    warning: "M8 2.3l6.2 11H1.8zM8 6.4v3.4M8 11.6v.1",
+    minimize: "M3.5 8h9",
+    close: "M4 4l8 8M12 4l-8 8",
+  };
+  const I = (n) => `<svg class="icon svg-icon" aria-hidden="true" viewBox="0 0 16 16" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></svg>`;
+  const caption = `<div class="caption-buttons"><button class="caption" aria-label="min">${I("minimize")}</button><button class="caption close" aria-label="close">${I("close")}</button></div>`;
+
+  if (LOGIN.includes(state)) {
+    const shown = state !== "register-off";
+    const error = state === "register-required" ? `<p class="infobar error" role="alert">${I("warning")}${T.codeRequired}</p>` : "";
+    document.getElementById("app").innerHTML = `
+<div class="window"><div class="chrome"><header class="titlebar"><span class="app-title">${T.loginTitle}</span><div class="titlebar-content"></div>${caption}</header></div>
+<form class="login" onsubmit="return false">
+  <div class="login-brand"><span class="app-mark large">D</span><h1>DeskPal</h1><p class="hint-text">${T.tagline}</p></div>
+  <div class="segmented" role="tablist"><button type="button" role="tab" aria-selected="false">${T.login}</button><button type="button" role="tab" aria-selected="true">${T.register}</button></div>
+  <div class="login-server"><span>${T.server}</span><span class="login-server-value" title="https://deskpal.example.com">deskpal.example.com</span><button type="button" class="subtle">${T.change}</button></div>
+  <label>${T.userName}<input value="carol" /></label>
+  <label>${T.password}<input type="password" value="secret12" /></label>
+  <label>${T.displayName}<input value="Carol" /></label>
+  ${shown ? `<label>${T.signupCode}<input id="code" placeholder="${T.signupCodeHint}" maxlength="16" spellcheck="false" autocomplete="off" /></label>` : ""}
+  ${error}
+  <button type="submit" class="primary wide">${T.register}</button>
+</form></div>`;
+    if (state === "register-required") document.getElementById("code").focus();
+    return;
+  }
+
+  const L = (zh, e) => (en ? e : zh);
+  const unusedRows = [
+    { code: "Q7M3XK9D", text: L("12 月 15 日 18:02 生成", "Created Dec 15, 18:02") },
+    { code: "P4W8N2KD", text: L("12 月 14 日 17:40 生成", "Created Dec 14, 17:40") },
+    { code: "ZR6TB2HC", text: L("12 月 10 日 09:12 生成", "Created Dec 10, 09:12") },
+  ];
+  const usedRows = [
+    { code: "H3T9R6VB", text: L("Bob（bob）于 12 月 12 日 09:15 注册", "Used by Bob (bob) on Dec 12, 09:15") },
+    { code: "M8C4KD7W", text: L("Christopher Montgomery（christopher_m）于 12 月 3 日 21:47 注册", "Used by Christopher Montgomery (christopher_m) on Dec 3, 21:47") },
+    { code: "J2N7QX5P", text: L("Dana（dana）于 11 月 30 日 14:20 注册", "Used by Dana (dana) on Nov 30, 14:20") },
+  ];
+
+  const nav = state !== "nav-hidden";
+  const filterUsed = state === "used" || state === "empty-used" || state === "switching";
+  const rail = [
+    ["home", T.home], ["chart", T.stats], ["group", T.rooms], ["filter", T.rules],
+    ...(nav ? [["invite", T.invites]] : []),
+    ["settings", T.settings],
+  ]
+    .map(([icon, name]) => `<button class="rail-item"${(nav ? icon === "invite" : icon === "settings") ? ' aria-current="page"' : ""} title="${name}">${I(icon)}<span>${name}</span></button>`)
+    .join("") + `<span class="rail-conn ok"></span>`;
+
+  const row = (r, used) => `
+    <li class="${used ? "card-row used" : "card-row"}">
+      <div class="row-main"><p class="row-title invite-code selectable">${r.code}</p><p class="sub" title="${r.text}">${r.text}</p></div>
+      ${used ? "" : `<button class="icon-button" title="${T.copy}" aria-label="${T.copy} ${r.code}">${I("copy")}</button><button class="subtle danger">${T.revoke}</button>`}
+    </li>`;
+  const list = (used) => {
+    const rows = used ? usedRows : unusedRows;
+    if (state === "empty-unused" && !used) return `<p class="infobar">${I("info")}${T.emptyUnused}</p>`;
+    if (state === "empty-used" && used) return `<p class="infobar">${I("info")}${T.emptyUsed}</p>`;
+    // switching：已经切到「已使用」，新列表回来之前仍显示旧的「未使用」列表并变淡
+    const shownRows = state === "switching" ? unusedRows : rows;
+    const shownUsed = state === "switching" ? false : used;
+    return `<ul class="card flush list-card">${shownRows.map((r) => row(r, shownUsed)).join("")}</ul>` +
+      (state === "limit" ? `<p class="hint-text">${T.limit}</p>` : "");
+  };
+
+  let body;
+  if (!nav) {
+    body = `<section class="section"><div class="section-head"><h2>${T.account}</h2></div><div class="card" style="min-height:120px"></div></section>
+            <section class="section"><div class="section-head"><h2>${T.general}</h2></div><div class="card" style="min-height:120px"></div></section>
+            <p class="hint-text">（设置页不再有「注册邀请码」一块；导航里没有「邀请码」）</p>`;
+  } else if (state === "off") {
+    body = `<section class="section"><div class="section-head"><h2>${T.title}</h2></div>
+              <p class="infobar">${I("info")}${T.off}</p></section>`;
+  } else {
+    const content = state === "error"
+      ? `<p class="infobar error" role="alert">${I("warning")}${T.error}</p>`
+      : list(filterUsed);
+    body = `<section class="section">
+      <div class="section-head"><h2>${T.title}</h2><div class="section-actions"><button class="primary">${I("add")}${T.create}</button></div></div>
+      <p class="hint-text">${T.desc}</p>
+      <div class="segmented signup-filter" role="tablist" aria-label="${T.title}">
+        <button type="button" role="tab" aria-selected="${!filterUsed}" data-f="unused">${T.unused}</button>
+        <button type="button" role="tab" aria-selected="${filterUsed}" data-f="used">${T.used}</button>
+      </div>
+      <div class="signup-list${state === "switching" ? " busy" : ""}" aria-busy="${state === "switching"}">${content}</div>
+    </section>`;
+  }
+
+  document.getElementById("app").innerHTML = `
+<div class="window"><div class="chrome"><header class="titlebar"><span class="wordmark">Desk<span class="wordmark-accent">Pal</span></span><div class="titlebar-content"></div>${caption}</header></div>
+<div class="body"><nav class="rail">${rail}</nav>
+<main class="content"><div class="page">${body}</div></main></div></div>`;
+
+  // 演示：单击筛选直接换列表
+  document.querySelectorAll("[data-f]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const used = b.dataset.f === "used";
+      document.querySelectorAll("[data-f]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      const box = document.querySelector(".signup-list");
+      box.classList.remove("busy");
+      box.innerHTML = `<ul class="card flush list-card">${(used ? usedRows : unusedRows).map((r) => row(r, used)).join("")}</ul>`;
+    }),
+  );
+}
+</script>
+</body>
+</html>

@@ -284,6 +284,20 @@ public class PrivacyFilterTests
         Assert.Equal((PresenceState.Browsing, "bilibili.com", (string?)null), (browsing.State, browsing.AppDisplayName, browsing.Detail));
     }
 
+    [Fact]
+    public void A_room_sees_paused_sharing_as_plain_away()
+    {
+        var since = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
+        var profile = new PrivacyProfile { Levels = { [ActivityCategory.Video] = PrivacyLevel.Detail } };
+        var paused = PrivacyFilter.ForRoom(new CommittedPresence(new LocalPresence(PresenceState.Paused, ActivityCategory.Video, "哔哩哔哩", "猫猫合集"), since), profile);
+        var away = PrivacyFilter.ForRoom(new CommittedPresence(new LocalPresence(PresenceState.Away, ActivityCategory.None, null, null), since), profile);
+
+        Assert.Equal(new PresenceSnapshot { State = PresenceState.Away, Since = since }, paused);
+        Assert.Equal(away, paused);
+        Assert.Equal(PrivacyFilter.Apply(Video, profile), PrivacyFilter.ForRoom(Video, profile));
+        Assert.Equal("windows", PrivacyFilter.HidePaused(new PresenceSnapshot { State = PresenceState.Paused, Category = ActivityCategory.Work, CustomText = "x", Since = since, Client = "windows" }).Client);
+    }
+
     [Theory]
     [InlineData(PrivacyLevel.StateOnly, false, false)]
     [InlineData(PrivacyLevel.Category, true, false)]

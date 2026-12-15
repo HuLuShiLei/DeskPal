@@ -28,7 +28,8 @@
     "meta": "已持续 1 分钟",
     "full": "类别：其他\n应用：Cursor\n标题：roadmap.md - idea1 - Cursor",
     "userId": "00000000-0000-0000-0000-00000000a11c",
-    "client": "windows"
+    "client": "windows",
+    "seenAs": null
   },
   "rooms": [
     {
@@ -83,7 +84,7 @@
         "detail": null,
         "tone": "offline"
       },
-      "meta": "",
+      "meta": "3 小时前在线",
       "pinned": false,
       "blocked": false,
       "shareStats": false,
@@ -335,7 +336,9 @@
       ],
       "unprovided": [],
       "folder": "C:\\Users\\alice\\AppData\\Roaming\\DeskPal\\plugins"
-    }
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
   },
   "myRules": [
     {
@@ -441,5 +444,6 @@
       "pattern": "病历",
       "label": "标题含 · 病历"
     }
-  ]
+  ],
+  "signupInvites": false
 }

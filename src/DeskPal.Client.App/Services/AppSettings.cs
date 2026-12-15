@@ -9,7 +9,8 @@ namespace DeskPal.Client.Services;
 
 public sealed class AppSettings
 {
-    public string ServerUrl { get; set; } = "https://deskpal.hafuhafu.cn:36443";
+    /// <summary>Empty on a new install: there is no built-in server, the login page asks for one. Kept on upgrade.</summary>
+    public string ServerUrl { get; set; } = "";
     public Guid UserId { get; set; }
     public string? UserName { get; set; }
     public string? DisplayName { get; set; }
@@ -43,8 +44,11 @@ public sealed class AppSettings
     /// <summary>Copy of the account's answer on sharing usage data. null means not asked yet.</summary>
     public bool? ShareUsage { get; set; }
 
-    /// <summary>Copy of whether the server lists this account as an admin. Shows the signup invites in Settings.</summary>
+    /// <summary>Copy of whether the server lists this account as an admin.</summary>
     public bool IsAdmin { get; set; }
+
+    /// <summary>Copy of whether the server requires signup invites, as of the last sign-in or start. With <see cref="IsAdmin"/> it shows the signup invites page.</summary>
+    public bool SignupInvitesEnabled { get; set; }
 
     /// <summary>null 表示沿用安装渠道：测试版安装包继续接收测试版。</summary>
     public bool? IncludePrerelease { get; set; }

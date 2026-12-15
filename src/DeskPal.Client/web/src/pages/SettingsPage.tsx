@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { CloseAction, Language, PanelState, PluginCapability, PluginNote, PluginsView, PluginView, SignupInviteItem } from "../bridge";
+import { useRef, useState } from "preact/hooks";
+import type { CloseAction, Language, PanelState, PluginCapability, PluginNote, PluginsView, PluginView } from "../bridge";
 import { useHost } from "../host";
 import { hasMessage, t, type MessageKey } from "../i18n";
 import { isLinux } from "../platform";
@@ -92,7 +92,6 @@ export function SettingsPage({ state }: { state: PanelState }) {
       title: t("settings.logout"),
       message: t("settings.logoutMessage"),
       okText: t("settings.logout"),
-      danger: true,
     });
     if (answer.ok) await run({ type: "auth.logout" });
   };
@@ -127,11 +126,20 @@ export function SettingsPage({ state }: { state: PanelState }) {
             </p>
             <p class="sub">{s.userName}</p>
           </div>
-          <button class="subtle danger" onClick={logout}>
+          <button onClick={logout}>
             {t("settings.logout")}
           </button>
         </div>
         <div class="card flush">
+          <SettingRow
+            title={t("settings.server")}
+            hint={t("settings.serverHint")}
+            description={
+              <span class="sub server-address selectable" title={s.server}>
+                {s.serverShown}
+              </span>
+            }
+          />
           <SettingRow title={t("settings.password")}>
             <button onClick={changePassword}>{t("settings.passwordChange")}</button>
           </SettingRow>
@@ -242,7 +250,6 @@ export function SettingsPage({ state }: { state: PanelState }) {
         </div>
       </Section>
 
-      {s.isAdmin && <SignupInvites />}
     </>
   );
 }
@@ -540,77 +547,6 @@ function PersonalData({ personal }: { personal: PanelState["settings"]["personal
           <button onClick={() => void transfer("personal.import")}>{t("usage.import")}</button>
         </SettingRow>
       </div>
-    </Section>
-  );
-}
-
-/** 只有管理员能看到。列表不在 PanelState 里，打开设置页时向宿主要一次，生成和作废后用返回的新列表。 */
-function SignupInvites() {
-  const { run, ask } = useHost();
-  const [items, setItems] = useState<SignupInviteItem[] | null>(null);
-
-  useEffect(() => {
-    void run({ type: "signupInvites.list" }).then((r) => r.ok && setItems(r.data as SignupInviteItem[]));
-  }, []);
-
-  const create = async () => {
-    const r = await run({ type: "signupInvites.create" });
-    const data = r.data as { code: string; message: string; items: SignupInviteItem[] } | undefined;
-    if (!r.ok || !data) return;
-    setItems(data.items);
-    await ask({ title: t("signup.createdTitle"), highlight: data.code, message: data.message, okText: t("common.gotIt"), cancelText: null });
-  };
-
-  const revoke = async (code: string) => {
-    const a = await ask({ title: t("signup.revokeTitle"), message: t("signup.revokeMessage", { code }), okText: t("signup.revoke"), danger: true });
-    if (!a.ok) return;
-    const r = await run({ type: "signupInvites.revoke", code }, t("signup.revoked"));
-    if (r.ok) setItems(r.data as SignupInviteItem[]);
-  };
-
-  return (
-    <Section
-      title={t("signup.title")}
-      aside={
-        <div class="section-actions">
-          <button onClick={create}>
-            <Icon name="add" />
-            {t("signup.create")}
-          </button>
-        </div>
-      }
-    >
-      {items && items.length === 0 && (
-        <p class="infobar">
-          <Icon name="info" />
-          {t("signup.empty")}
-        </p>
-      )}
-      {items && items.length > 0 && (
-        <ul class="card flush list-card">
-          {items.map((i) => (
-            <li key={i.code} class={i.used ? "card-row used" : "card-row"}>
-              <span class="kind-tile" aria-hidden="true">
-                <Icon name="link" />
-              </span>
-              <div class="row-main">
-                <p class="row-title invite-code selectable">{i.code}</p>
-                <p class="sub">{i.text}</p>
-              </div>
-              {!i.used && (
-                <>
-                  <button class="icon-button" title={t("signup.copy")} aria-label={t("signup.copyName", { code: i.code })} onClick={() => run({ type: "signupInvites.copy", code: i.code }, t("signup.copied"))}>
-                    <Icon name="copy" />
-                  </button>
-                  <button class="subtle danger" aria-label={t("signup.revokeName", { code: i.code })} onClick={() => revoke(i.code)}>
-                    {t("signup.revoke")}
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </Section>
   );
 }

@@ -144,6 +144,15 @@
   <data name="Lasted_For" xml:space="preserve">
     <value>For {0}</value>
   </data>
+  <data name="LastSeen_JustNow" xml:space="preserve">
+    <value>Last seen just now</value>
+  </data>
+  <data name="LastSeen_Ago" xml:space="preserve">
+    <value>Last seen {0} ago</value>
+  </data>
+  <data name="Me_SeenAs" xml:space="preserve">
+    <value>Members see &quot;{0}&quot;</value>
+  </data>
   <data name="Day_Today" xml:space="preserve">
     <value>Today</value>
   </data>
@@ -483,6 +492,21 @@
   <data name="Login_SessionExpired" xml:space="preserve">
     <value>Your session has expired. Please sign in again.</value>
   </data>
+  <data name="Login_ServerRequired" xml:space="preserve">
+    <value>Enter a server address.</value>
+  </data>
+  <data name="Login_ServerInvalid" xml:space="preserve">
+    <value>The server address isn't valid. Only http:// and https:// addresses are supported.</value>
+  </data>
+  <data name="Login_ServerUnreachable" xml:space="preserve">
+    <value>Can't reach this server. Check the address and your network, then try again.</value>
+  </data>
+  <data name="Login_ServerNotDeskPal" xml:space="preserve">
+    <value>This address isn't a DeskPal server. Check the address.</value>
+  </data>
+  <data name="Login_ServerRedirected" xml:space="preserve">
+    <value>This server redirects to a different address. Check the protocol (http:// or https://) and the server address.</value>
+  </data>
   <data name="Login_DisplayNameRequired" xml:space="preserve">
     <value>Enter a display name to create an account</value>
   </data>
@@ -572,7 +596,7 @@ Restart DeskPal after installing it.</value>
     <value>Invalid close option</value>
   </data>
   <data name="Error_Theme" xml:space="preserve">
-    <value>Invalid theme</value>
+    <value>Invalid appearance option</value>
   </data>
   <data name="Error_Language" xml:space="preserve">
     <value>Invalid language</value>
@@ -608,7 +632,10 @@ Restart DeskPal after installing it.</value>
     <value>You were removed from this room. You can rejoin with a new invite code.</value>
   </data>
   <data name="SignupInvite_Copied" xml:space="preserve">
-    <value>Signup invite code copied. Each code registers one account and does not expire. You can revoke it in Settings until it is used.</value>
+    <value>Copied to the clipboard. Each code registers one account, does not expire, and can be revoked until it is used.</value>
+  </data>
+  <data name="SignupInvite_Disabled" xml:space="preserve">
+    <value>This server no longer requires signup invite codes. This page is hidden after DeskPal restarts.</value>
   </data>
   <data name="SignupInvite_Created" xml:space="preserve">
     <value>Created {0}</value>
@@ -698,13 +725,13 @@ Restart DeskPal after installing it.</value>
     <value>Display name must be 1 to 20 characters</value>
   </data>
   <data name="ApiError_auth_signupCodeRequired" xml:space="preserve">
-    <value>Enter a signup invite code</value>
+    <value>This server requires a signup invite code. Ask an admin for one.</value>
   </data>
   <data name="ApiError_auth_signupCodeInvalid" xml:space="preserve">
-    <value>This signup invite code is invalid or has already been used</value>
+    <value>This signup invite code is invalid or has already been used. Ask an admin for a new one.</value>
   </data>
   <data name="ApiError_auth_signupCodeUsed" xml:space="preserve">
-    <value>This signup invite code has been used and cannot be revoked</value>
+    <value>This signup invite code has already been used and can't be revoked</value>
   </data>
   <data name="ApiError_auth_notAdmin" xml:space="preserve">
     <value>Only admins can manage signup invite codes</value>

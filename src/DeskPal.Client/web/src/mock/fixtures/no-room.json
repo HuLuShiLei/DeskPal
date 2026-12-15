@@ -18,7 +18,8 @@
     "meta": "已持续 3 分钟",
     "full": "类别：聊天\n应用：QQ\n标题：理工生陷入云吸猫 (64)",
     "userId": "00000000-0000-0000-0000-00000000a11c",
-    "client": "windows"
+    "client": "windows",
+    "seenAs": null
   },
   "rooms": [],
   "selectedRoomId": null,
@@ -154,7 +155,9 @@
       ],
       "unprovided": [],
       "folder": "/home/alice/.config/DeskPal/plugins"
-    }
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
   },
   "myRules": [
     {
@@ -210,5 +213,6 @@
       "pattern": "病历",
       "label": "标题含 · 病历"
     }
-  ]
+  ],
+  "signupInvites": false
 }

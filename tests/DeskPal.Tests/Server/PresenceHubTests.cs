@@ -95,12 +95,16 @@ public sealed class PresenceHubTests : IClassFixture<PresenceHubTests.ServerFact
         var (bobHub, bobInbox) = await ConnectAsync(bob.Token);
         var (_, carolInbox) = await ConnectAsync(carol.Token);
         var working = new PresenceSnapshot { State = PresenceState.Working, Category = ActivityCategory.Work, Since = DateTimeOffset.UtcNow };
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, room.Id, working));
+        await NextAsync(bobInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
+        await NextAsync(carolInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
 
         await SendNoContentAsync(http, HttpMethod.Post, $"/api/rooms/{room.Id}/blocks", new BlockMemberRequest(bob.UserId), alice.Token);
 
         var shownOffline = await NextAsync(bobInbox, e => e.Type == MessageTypes.PresenceUpdate);
         Assert.Equal(alice.UserId, shownOffline.SenderId);
         Assert.Equal(PresenceState.Offline, shownOffline.ReadPayload<PresenceSnapshot>()!.State);
+        var hiddenSince = shownOffline.ReadPayload<PresenceSnapshot>()!.Since;
         Assert.Equal(bob.UserId, (await NextAsync(aliceInbox, e => e.Type == MessageTypes.RoomBlocksChanged)).ReadPayload<RoomEventPayload>()!.UserId);
 
         await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, room.Id, working));
@@ -113,13 +117,192 @@ public sealed class PresenceHubTests : IClassFixture<PresenceHubTests.ServerFact
 
         var (_, bobInbox2) = await ConnectAsync(bob.Token);
         await Task.Delay(500);
-        Assert.DoesNotContain(Drain(bobInbox2), e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
+        var replayed = Assert.Single(Drain(bobInbox2), e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId).ReadPayload<PresenceSnapshot>()!;
+        Assert.Equal((PresenceState.Offline, hiddenSince), (replayed.State, replayed.Since));
         Assert.Empty((await GetAsync<List<RoomDto>>(http, "/api/rooms", bob.Token)).Single().Blocked!);
         Assert.Equal([bob.UserId], (await GetAsync<List<RoomDto>>(http, "/api/rooms", alice.Token)).Single().Blocked);
 
         await SendNoContentAsync(http, HttpMethod.Delete, $"/api/rooms/{room.Id}/blocks/{bob.UserId}", null, alice.Token);
         Assert.Equal(PresenceState.Working, (await NextAsync(bobInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId)).ReadPayload<PresenceSnapshot>()!.State);
         Assert.Equal(PresenceState.Working, (await NextAsync(aliceInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == bob.UserId)).ReadPayload<PresenceSnapshot>()!.State);
+
+        await aliceHub.DisposeAsync();
+        await bobHub.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Leaving_a_room_records_the_time_and_tells_only_that_room()
+    {
+        var http = _factory.CreateClient();
+        var alice = await RegisterAsync(http, "alice");
+        var bob = await RegisterAsync(http, "bob");
+        var home = await PostAsync<RoomDto>(http, "/api/rooms", new CreateRoomRequest("Home"), bob.Token);
+        var office = await PostAsync<RoomDto>(http, "/api/rooms", new CreateRoomRequest("Office"), bob.Token);
+        foreach (var room in new[] { home, office })
+        {
+            var invite = await PostAsync<InviteDto>(http, $"/api/rooms/{room.Id}/invites", new { }, bob.Token);
+            await PostAsync<RoomDto>(http, "/api/rooms/join", new JoinRoomRequest(invite.Code), alice.Token);
+        }
+
+        var (_, bobInbox) = await ConnectAsync(bob.Token);
+        var working = new PresenceSnapshot { State = PresenceState.Working, Category = ActivityCategory.Work, Since = DateTimeOffset.UtcNow };
+        bool OfflineFrom(Envelope e, Guid roomId) => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId && e.RoomId == roomId
+            && e.ReadPayload<PresenceSnapshot>()!.State == PresenceState.Offline;
+
+        // AC-1：进入房间后断开最后一个连接。
+        var (aliceHub, _) = await ConnectAsync(alice.Token);
+        Assert.Null(await LastSeenAsync(home.Id, alice.UserId));
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, home.Id, working));
+        await NextAsync(bobInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
+        var entered = await LastSeenAsync(home.Id, alice.UserId);
+        Assert.NotNull(entered);
+        await aliceHub.DisposeAsync();
+        var disconnected = await NextAsync(bobInbox, e => OfflineFrom(e, home.Id));
+        var disconnectedAt = disconnected.ReadPayload<PresenceSnapshot>()!.Since;
+        Assert.True(disconnectedAt >= entered);
+        Assert.Equal(disconnectedAt, await LastSeenAsync(home.Id, alice.UserId));
+        Assert.Null(await LastSeenAsync(office.Id, alice.UserId));
+
+        // AC-2：从 Home 切到 Office，之后断开。离线不发给本人。
+        (aliceHub, var aliceInbox) = await ConnectAsync(alice.Token);
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, home.Id, working));
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, home.Id, new { }));
+        var switchedAt = (await NextAsync(bobInbox, e => OfflineFrom(e, home.Id))).ReadPayload<PresenceSnapshot>()!.Since;
+        Assert.Equal(switchedAt, await LastSeenAsync(home.Id, alice.UserId));
+        await Task.Delay(300);
+        Assert.DoesNotContain(Drain(aliceInbox), e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, office.Id, working));
+        await NextAsync(bobInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId && e.RoomId == office.Id);
+        await aliceHub.DisposeAsync();
+        var officeOffline = (await NextAsync(bobInbox, e => OfflineFrom(e, office.Id))).ReadPayload<PresenceSnapshot>()!.Since;
+        Assert.True(officeOffline >= switchedAt);
+        Assert.Equal(officeOffline, await LastSeenAsync(office.Id, alice.UserId));
+        await Task.Delay(500);
+        Assert.DoesNotContain(Drain(bobInbox), e => OfflineFrom(e, home.Id));
+        Assert.Equal(switchedAt, await LastSeenAsync(home.Id, alice.UserId));
+
+        // AC-3：在 Home 里选「无房间」。客户端对每个房间都发离开，只有进入过的 Home 收到离线，Office 的时间不变。
+        (aliceHub, _) = await ConnectAsync(alice.Token);
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, home.Id, working));
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, home.Id, new { }));
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, office.Id, new { }));
+        var noRoomAt = (await NextAsync(bobInbox, e => OfflineFrom(e, home.Id))).ReadPayload<PresenceSnapshot>()!.Since;
+        Assert.Equal(noRoomAt, await LastSeenAsync(home.Id, alice.UserId));
+        await aliceHub.DisposeAsync();
+        await Task.Delay(500);
+        Assert.DoesNotContain(Drain(bobInbox), e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
+        Assert.Equal(officeOffline, await LastSeenAsync(office.Id, alice.UserId));
+
+        // 离开消息不是成员发的会被拒绝，也不会转发原消息。
+        var (carolHub, _) = await ConnectAsync((await RegisterAsync(http, "carol")).Token);
+        await Assert.ThrowsAsync<HubException>(() => carolHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, home.Id, new { })));
+        Assert.DoesNotContain(Drain(bobInbox), e => e.Type == MessageTypes.PresenceLeave);
+        await carolHub.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Last_seen_times_survive_a_server_restart_and_reach_new_members()
+    {
+        var http = _factory.CreateClient();
+        var alice = await RegisterAsync(http, "alice");
+        var bob = await RegisterAsync(http, "bob");
+        var carol = await RegisterAsync(http, "carol");
+        var dave = await RegisterAsync(http, "dave");
+        var room = await PostAsync<RoomDto>(http, "/api/rooms", new CreateRoomRequest("Home"), bob.Token);
+        var invite = await PostAsync<InviteDto>(http, $"/api/rooms/{room.Id}/invites", new { }, bob.Token);
+        await PostAsync<RoomDto>(http, "/api/rooms/join", new JoinRoomRequest(invite.Code), alice.Token);
+        await PostAsync<RoomDto>(http, "/api/rooms/join", new JoinRoomRequest(invite.Code), carol.Token);
+
+        var (watcher, watcherInbox) = await ConnectAsync(bob.Token);
+        var (aliceHub, _) = await ConnectAsync(alice.Token);
+        await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, room.Id, new PresenceSnapshot { State = PresenceState.Working, Since = DateTimeOffset.UtcNow }));
+        await aliceHub.DisposeAsync();
+        await NextAsync(watcherInbox, e => e.Type == MessageTypes.PresenceUpdate && e.ReadPayload<PresenceSnapshot>()!.State == PresenceState.Offline);
+        await watcher.DisposeAsync();
+        var lastSeen = await LastSeenAsync(room.Id, alice.UserId);
+        Assert.NotNull(lastSeen);
+
+        // AC-4、AC-5：新的 Server 进程（PresenceStore 是空的），同一个数据库。carol 从没进入过房间，什么都不补发。
+        await using var restarted = _factory.WithWebHostBuilder(_ => { });
+        var (bobHub, bobInbox) = await ConnectAsync(bob.Token, restarted);
+        await Task.Delay(500);
+        var replayed = Drain(bobInbox).Where(e => e.Type == MessageTypes.PresenceUpdate).ToList();
+        var offline = Assert.Single(replayed);
+        Assert.Equal(alice.UserId, offline.SenderId);
+        Assert.Equal((PresenceState.Offline, lastSeen), (offline.ReadPayload<PresenceSnapshot>()!.State, offline.ReadPayload<PresenceSnapshot>()!.Since));
+
+        // 新加入的成员同样收到。
+        var restartedHttp = restarted.CreateClient();
+        var (daveHub, daveInbox) = await ConnectAsync(dave.Token, restarted);
+        await PostAsync<RoomDto>(restartedHttp, "/api/rooms/join", new JoinRoomRequest(invite.Code), dave.Token);
+        var seenByDave = await NextAsync(daveInbox, e => e.Type == MessageTypes.PresenceUpdate);
+        Assert.Equal((alice.UserId, lastSeen), (seenByDave.SenderId, seenByDave.ReadPayload<PresenceSnapshot>()!.Since));
+        await Task.Delay(300);
+        Assert.DoesNotContain(Drain(daveInbox), e => e.Type == MessageTypes.PresenceUpdate);
+
+        await bobHub.DisposeAsync();
+        await daveHub.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_blocked_member_keeps_seeing_the_blocker_leave_at_the_same_time()
+    {
+        var http = _factory.CreateClient();
+        var alice = await RegisterAsync(http, "alice");
+        var bob = await RegisterAsync(http, "bob");
+        var home = await PostAsync<RoomDto>(http, "/api/rooms", new CreateRoomRequest("Home"), alice.Token);
+        var office = await PostAsync<RoomDto>(http, "/api/rooms", new CreateRoomRequest("Office"), alice.Token);
+        foreach (var room in new[] { home, office })
+        {
+            var invite = await PostAsync<InviteDto>(http, $"/api/rooms/{room.Id}/invites", new { }, alice.Token);
+            await PostAsync<RoomDto>(http, "/api/rooms/join", new JoinRoomRequest(invite.Code), bob.Token);
+        }
+
+        var working = new PresenceSnapshot { State = PresenceState.Working, Since = DateTimeOffset.UtcNow };
+        var (aliceHub, aliceInbox) = await ConnectAsync(alice.Token);
+        var (bobHub, _) = await ConnectAsync(bob.Token);
+        bool FromBob(Envelope e, Guid roomId) => e.Type == MessageTypes.PresenceUpdate && e.SenderId == bob.UserId && e.RoomId == roomId;
+
+        // B（bob）在 Home 里屏蔽 A（alice）：A 看到 bob 在屏蔽那一刻离开。
+        await bobHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, home.Id, working));
+        await NextAsync(aliceInbox, e => FromBob(e, home.Id));
+        await SendNoContentAsync(http, HttpMethod.Post, $"/api/rooms/{home.Id}/blocks", new BlockMemberRequest(alice.UserId), bob.Token);
+        var hidden = (await NextAsync(aliceInbox, e => FromBob(e, home.Id))).ReadPayload<PresenceSnapshot>()!;
+        Assert.Equal(PresenceState.Offline, hidden.State);
+        DateTimeOffset blockedAt;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            blockedAt = (await scope.ServiceProvider.GetRequiredService<DeskPalDbContext>().RoomBlocks.AsNoTracking().SingleAsync(b => b.RoomId == home.Id && b.BlockerId == bob.UserId)).CreatedAt;
+        }
+
+        Assert.True(hidden.Since <= blockedAt);
+
+        // B 切到 Office、断开、重连再进入 Home：A 收不到 Home 里 bob 的任何消息，重连后看到的时间不变。
+        await bobHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, home.Id, new { }));
+        await bobHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, office.Id, working));
+        await NextAsync(aliceInbox, e => FromBob(e, office.Id));
+        await bobHub.DisposeAsync();
+        await NextAsync(aliceInbox, e => FromBob(e, office.Id) && e.ReadPayload<PresenceSnapshot>()!.State == PresenceState.Offline);
+        (bobHub, _) = await ConnectAsync(bob.Token);
+        await bobHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, home.Id, working));
+        await Task.Delay(500);
+        Assert.DoesNotContain(Drain(aliceInbox), e => FromBob(e, home.Id));
+        await aliceHub.DisposeAsync();
+        (aliceHub, aliceInbox) = await ConnectAsync(alice.Token);
+        await Task.Delay(500);
+        var replayed = Assert.Single(Drain(aliceInbox), e => FromBob(e, home.Id)).ReadPayload<PresenceSnapshot>()!;
+        Assert.Equal((PresenceState.Offline, hidden.Since), (replayed.State, replayed.Since));
+
+        // 屏蔽前 bob 已经离开 Office：A 看到的仍是那个更早的离开时间。
+        var officeLeftAt = await LastSeenAsync(office.Id, bob.UserId);
+        await SendNoContentAsync(http, HttpMethod.Post, $"/api/rooms/{office.Id}/blocks", new BlockMemberRequest(alice.UserId), bob.Token);
+        var officeHidden = (await NextAsync(aliceInbox, e => FromBob(e, office.Id))).ReadPayload<PresenceSnapshot>()!;
+        Assert.Equal((PresenceState.Offline, officeLeftAt), (officeHidden.State, officeHidden.Since));
+
+        // 屏蔽者看被屏蔽的人：不补发时间（显示「已屏蔽」）。
+        var (_, bobInbox) = await ConnectAsync(bob.Token);
+        await Task.Delay(500);
+        Assert.DoesNotContain(Drain(bobInbox), e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
 
         await aliceHub.DisposeAsync();
         await bobHub.DisposeAsync();
@@ -307,14 +490,22 @@ public sealed class PresenceHubTests : IClassFixture<PresenceHubTests.ServerFact
         await bobHub.DisposeAsync();
     }
 
-    private async Task<(HubConnection Hub, ChannelReader<Envelope> Inbox)> ConnectAsync(string token)
+    private async Task<DateTimeOffset?> LastSeenAsync(Guid roomId, Guid userId)
     {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<DeskPalDbContext>();
+        return await db.RoomMembers.AsNoTracking().Where(m => m.RoomId == roomId && m.UserId == userId).Select(m => m.LastSeenAt).SingleAsync();
+    }
+
+    private async Task<(HubConnection Hub, ChannelReader<Envelope> Inbox)> ConnectAsync(string token, WebApplicationFactory<Program>? factory = null)
+    {
+        var server = (factory ?? _factory).Server;
         var inbox = Channel.CreateUnbounded<Envelope>();
         var hub = new HubConnectionBuilder()
-            .WithUrl(new Uri(_factory.Server.BaseAddress, HubContract.Path.TrimStart('/')), o =>
+            .WithUrl(new Uri(server.BaseAddress, HubContract.Path.TrimStart('/')), o =>
             {
                 o.Transports = HttpTransportType.LongPolling;
-                o.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                o.HttpMessageHandlerFactory = _ => server.CreateHandler();
                 o.AccessTokenProvider = () => Task.FromResult<string?>(token);
             })
             .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()))

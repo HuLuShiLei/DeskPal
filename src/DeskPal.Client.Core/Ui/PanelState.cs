@@ -11,6 +11,7 @@ namespace DeskPal.Client.Core.Ui;
 /// Field names are mirrored in web/src/bridge.ts.
 /// </summary>
 /// <param name="Locale">zh-CN or en: the language of the text in this state. The page switches its own text to match.</param>
+/// <param name="SignupInvites">Show the signup invites page: an admin on a server that requires signup invites.</param>
 public sealed record PanelState(
     ConnectionView Connection,
     MeView Me,
@@ -26,7 +27,8 @@ public sealed record PanelState(
     WhatsNewView? WhatsNew = null,
     UsageView? Usage = null,
     string Locale = UiLanguage.Chinese,
-    IReadOnlyList<NoTitleItem>? NoTitleRules = null);
+    IReadOnlyList<NoTitleItem>? NoTitleRules = null,
+    bool SignupInvites = false);
 
 public sealed record ConnectionView(bool Connected, string Text);
 
@@ -36,6 +38,7 @@ public sealed record ConnectionView(bool Connected, string Text);
 /// <param name="Meta">How long the current status has lasted.</param>
 /// <param name="Full">My own category, app and title without the privacy filter. Shown only to me on hover; null when there is no category.</param>
 /// <param name="Client">This computer's client, one of <see cref="ClientKinds"/>.</param>
+/// <param name="SeenAs">While sharing is paused in a room: what its members see instead (away). null otherwise.</param>
 public sealed record MeView(
     string DisplayName,
     PresenceView View,
@@ -46,7 +49,8 @@ public sealed record MeView(
     string? Meta = null,
     string? Full = null,
     Guid UserId = default,
-    string? Client = null);
+    string? Client = null,
+    string? SeenAs = null);
 
 /// <param name="RemainingMs">Time left when the state was built. The page counts down from here.</param>
 /// <param name="TotalSeconds">The full stable interval, for the progress bar.</param>
@@ -117,6 +121,8 @@ public sealed record WhatsNewView(string Title, string Summary, IReadOnlyList<Wh
 
 public sealed record WhatsNewSection(string Version, IReadOnlyList<string> Items);
 
+/// <param name="Server">The server this account signed in to, normalized. Read-only in Settings; changed on the login page.</param>
+/// <param name="ServerShown">The same address as shown: without https://, see <see cref="ServerAddress.Shown"/>.</param>
 public sealed record SettingsView(
     bool AutoStart,
     bool Topmost,
@@ -133,7 +139,9 @@ public sealed record SettingsView(
     int IdleMinutes = AccountIdle.DefaultMinutes,
     int SwitchDelaySeconds = SwitchDelay.DefaultSeconds,
     PersonalView? Personal = null,
-    PluginsView? Plugins = null);
+    PluginsView? Plugins = null,
+    string Server = "",
+    string ServerShown = "");
 
 /// <summary>
 /// The plugin list: where the window, the browser's site, idle, lock and media come from. Ordered like a mod list;
