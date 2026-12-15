@@ -1,6 +1,6 @@
 # 状态界面、Room 改名与分类口径
 
-阶段 0 计划。确认前不改业务代码。桌宠不在这次范围内。界面技术选型见 [ui-tech-evaluation.md](ui-tech-evaluation.md)。
+阶段 0 计划。确认前不改业务代码。界面技术选型见 [ui-tech-evaluation.md](ui-tech-evaluation.md)。
 
 ## 这次做什么
 
@@ -21,7 +21,7 @@
 
 ## 这次不做什么
 
-- 不做桌宠、不做按键统计。
+- 不做按键统计。
 - 不新增、不删除 `ActivityCategory` 和 `PresenceState` 的成员（协议兼容，见 rule `shared-protocol`）。
 - 个人规则、Room 规则、内置规则的匹配顺序不变。
 - 不改隐私级别的默认值，不改防抖时间，不改邀请码、人数上限、转让和解散的规则。
@@ -161,7 +161,6 @@ Apifox 不适用于这个仓库。
 - 登录窗口改为 HTML：单独的小窗口（`LoginWindow` + 标准 `WebView2`），加载同一份前端的登录页。登录发生在 Room、Hub 等服务启动之前，所以不和面板合用一个窗口。
 - 更新的确认和提示（`UpdateInteraction`）改为页面内对话框：宿主发 `dialog`，前端回复 `dialog.answer`。从托盘菜单或后台检查触发时，先打开面板再显示对话框。本机没有 WebView2 时退回系统对话框。
 - 托盘菜单仍是原生。
-- 不做桌宠。以后做时用 WPF 原生透明窗口。
 
 ### 宿主和前端的消息
 

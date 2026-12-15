@@ -28,7 +28,6 @@ flowchart LR
     Coordinator --> Resolver["PresenceResolver"]
     Resolver --> Debouncer["PresenceDebouncer"]
     Debouncer --> Filter["PrivacyFilter（当前房间）"]
-    Bus -.->|"以后"| Game["游戏模块"]
   end
   Filter -->|"presence.update"| Hub["PresenceHub"]
   Hub -->|"Group room:{id}"| Others["同一 Room 的其他成员"]
