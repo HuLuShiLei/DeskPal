@@ -38,6 +38,7 @@ public sealed class PanelBridge
     private readonly PersonalDataService _personal;
     private readonly IClientPlatform _platform;
     private readonly IProviderControl? _provider;
+    private readonly LocalMergeService? _merge;
 
     /// <summary>UTC offset of each member whose stats I looked at, from their last answer.</summary>
     private readonly ConcurrentDictionary<Guid, int> _peerOffsets = new();
@@ -61,8 +62,15 @@ public sealed class PanelBridge
         FolderSyncService folder,
         PersonalDataService personal,
         IClientPlatform platform,
-        IProviderControl? provider = null)
+        IProviderControl? provider = null,
+        LocalMergeService? merge = null)
     {
+        _merge = merge;
+        if (merge is not null)
+        {
+            merge.Changed += RaiseChanged;
+        }
+
         _platform = platform;
         _provider = provider;
         if (provider is not null)
@@ -180,6 +188,7 @@ public sealed class PanelBridge
         Client = _platform.Name,
         SignupInvitesEnabled = _settings.SignupInvitesEnabled,
         LocalMode = _settings.LocalMode,
+        LocalMerge = _merge?.Question,
     });
 
     /// <summary>Runs on the UI thread.</summary>
@@ -860,6 +869,13 @@ public sealed class PanelBridge
 
                 await _api.DeleteAccountAsync(c.String("password"));
                 await Logout();
+                return CommandResult.Success;
+
+            case "localData.merge" when _merge is not null:
+                return await _merge.MergeAsync() is { } error ? CommandResult.Fail(error) : CommandResult.Success;
+
+            case "localData.skipMerge" when _merge is not null:
+                _merge.Skip();
                 return CommandResult.Success;
 
             case "auth.signIn":

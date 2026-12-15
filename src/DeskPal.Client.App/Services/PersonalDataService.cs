@@ -104,6 +104,25 @@ public sealed class PersonalDataService : BackgroundService
         return (imported.Rules.Count, imported.NoTitleRules.Count);
     }
 
+    /// <summary>
+    /// Merges the personal data kept while not signed in into the account's: each rule from whichever side changed it last
+    /// (<see cref="PersonalMerge"/>). The local deletions are left out, so merging only adds or updates and never removes
+    /// one of the account's rules. With account sync on the result goes to the server like an import.
+    /// </summary>
+    public async Task MergeLocalAsync(PersonalData local)
+    {
+        var merged = PersonalMerge.Merge(_rules.Data, local with { Deleted = [] }, DateTimeOffset.UtcNow);
+        if (_settings.PersonalSync)
+        {
+            var saved = await _api.EnablePersonalSyncAsync(new PersonalDataDto(merged.Rules, merged.NoTitleRules));
+            _rules.Replace(new PersonalData(saved.Rules, saved.NoTitleRules, merged.Tombstones), edited: true);
+        }
+        else
+        {
+            _rules.Replace(merged, edited: true);
+        }
+    }
+
     public bool CanUseFolder(string folder) => _folder.CanUse(folder);
 
     /// <summary>Starts syncing through <paramref name="folder"/>: reads the other computers' files, then writes this one's.</summary>

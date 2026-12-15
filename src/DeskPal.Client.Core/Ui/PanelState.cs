@@ -12,6 +12,10 @@ namespace DeskPal.Client.Core.Ui;
 /// </summary>
 /// <param name="Locale">zh-CN or en: the language of the text in this state. The page switches its own text to match.</param>
 /// <param name="SignupInvites">Show the signup invites page: an admin on a server that requires signup invites.</param>
+/// <param name="LocalMerge">
+/// The first time this account is used on a computer with records from local mode: the question whether to merge them,
+/// counts and account name included. The page asks once, before the other dialogs. null otherwise.
+/// </param>
 /// <param name="Local">
 /// Using DeskPal without signing in (local mode, shown as 「未登录」): no server, no rooms. The page hides what only an account
 /// has and shows the sign-in card on the rooms page and in Settings; <see cref="Connection"/> is not shown.
@@ -33,7 +37,8 @@ public sealed record PanelState(
     string Locale = UiLanguage.Chinese,
     IReadOnlyList<NoTitleItem>? NoTitleRules = null,
     bool SignupInvites = false,
-    bool Local = false);
+    bool Local = false,
+    string? LocalMerge = null);
 
 public sealed record ConnectionView(bool Connected, string Text);
 

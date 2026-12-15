@@ -237,8 +237,15 @@ public static class PanelSamples
         };
     }
 
+    /// <summary>First sign-in after using DeskPal without signing in: the merge question is waiting.</summary>
+    public static PanelInput Merge() => Default() with
+    {
+        LocalMerge = DeskPal.Client.Services.LocalMergeService.Text(new(12, 8, 2), "Alice"),
+    };
+
     public static IReadOnlyDictionary<string, Func<PanelInput>> All { get; } = new Dictionary<string, Func<PanelInput>>
     {
+        ["merge"] = Merge,
         ["local"] = Local,
         ["default"] = Default,
         ["no-room"] = NoRoom,

@@ -215,5 +215,6 @@
     }
   ],
   "signupInvites": false,
-  "local": false
+  "local": false,
+  "localMerge": null
 }

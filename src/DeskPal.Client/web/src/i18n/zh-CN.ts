@@ -443,4 +443,8 @@ export const zh = {
   "usage.noteLocal": "数据仅保存至本地。",
   "usage.noteLocalFolder": "数据保存至本地，并用 PIN 码加密后写入同步文件夹。",
   "usage.clearMessageLocal": "将删除本机上未登录时的全部使用统计，且无法恢复。如需保留，请先导出。",
+  "merge.title": "并入未登录时的记录",
+  "merge.ok": "并入",
+  "merge.cancel": "不并入",
+  "merge.done": "已并入未登录时的记录",
 } as const;

@@ -21,6 +21,7 @@ public sealed class UsageService : IDisposable
     private readonly ILogger<UsageService> _logger;
     private readonly SqliteUsageStore _db;
     private readonly Timer _prune;
+    private readonly string _directory;
     private IReadOnlyList<StatsViewRecord> _views = [];
     private readonly PersonalRules _personalRules;
     private readonly BuiltinRuleCache _builtinRules;
@@ -41,7 +42,8 @@ public sealed class UsageService : IDisposable
             store.Save(settings);
         }
 
-        _db = new SqliteUsageStore(Path.Combine(directory ?? SettingsStore.Directory, "usage", $"{settings.UserId:N}.db"), settings.DeviceId);
+        _directory = directory ?? SettingsStore.Directory;
+        _db = new SqliteUsageStore(PathFor(settings.UserId), settings.DeviceId);
         Recorder = new UsageRecorder(_db);
         _prune = new Timer(_ => PruneViews(), null, TimeSpan.FromSeconds(30), PruneEvery);
         LoadViews();
@@ -115,10 +117,20 @@ public sealed class UsageService : IDisposable
             throw new InvalidDataException(Strings.Import_NotExport);
         }
 
-        var result = _db.Import(data ?? throw new InvalidDataException(Strings.Import_Empty));
+        return Import(data ?? throw new InvalidDataException(Strings.Import_Empty));
+    }
+
+    /// <summary>Adds what is not here yet (matched by computer and start time), e.g. the records kept while not signed in.</summary>
+    /// <exception cref="InvalidDataException">Not a supported export.</exception>
+    public ImportResult Import(UsageExport data)
+    {
+        var result = _db.Import(data);
         DaysChanged?.Invoke();
         return result;
     }
+
+    /// <summary>The database file of <paramref name="userId"/> on this computer, whether it exists or not.</summary>
+    public string PathFor(Guid userId) => Path.Combine(_directory, "usage", $"{userId:N}.db");
 
     public void Clear()
     {

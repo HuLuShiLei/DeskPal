@@ -445,4 +445,8 @@ export const en: Record<keyof typeof zh, string> = {
   "usage.noteLocal": "Data is stored locally only.",
   "usage.noteLocalFolder": "Data is stored locally and written to the sync folder, encrypted with your PIN.",
   "usage.clearMessageLocal": "Delete all usage stats recorded on this computer while not signed in? This cannot be undone. Export first if you need a copy.",
+  "merge.title": "Merge signed-out records",
+  "merge.ok": "Merge",
+  "merge.cancel": "Don't merge",
+  "merge.done": "Merged signed-out records",
 };

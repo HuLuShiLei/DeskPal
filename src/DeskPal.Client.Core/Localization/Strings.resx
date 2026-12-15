@@ -916,4 +916,27 @@
   <data name="Me_LocalName" xml:space="preserve">
     <value>我</value>
   </data>
+  <data name="LocalMerge_Message" xml:space="preserve">
+    <value>此电脑上有未登录时的记录：
+{0}
+
+并入后，这些记录也会出现在账号「{1}」下，是否上传按此账号的同步设置。未登录时的记录保留，退出登录后仍可查看。
+
+此账号仅询问一次。之后如需并入，可在未登录时导出，登录后导入。</value>
+  </data>
+  <data name="LocalMerge_Stats" xml:space="preserve">
+    <value>· 使用统计：{0}</value>
+  </data>
+  <data name="LocalMerge_Rules" xml:space="preserve">
+    <value>· 个人分类：{0} 条</value>
+  </data>
+  <data name="LocalMerge_NoTitle" xml:space="preserve">
+    <value>· 不记录标题：{0} 条</value>
+  </data>
+  <data name="LocalMerge_Failed" xml:space="preserve">
+    <value>无法并入未登录时的记录：{0}。下次登录此账号时将再次询问。</value>
+  </data>
+  <data name="LocalMerge_FailedNoReason" xml:space="preserve">
+    <value>无法并入未登录时的记录。下次登录此账号时将再次询问。</value>
+  </data>
 </root>

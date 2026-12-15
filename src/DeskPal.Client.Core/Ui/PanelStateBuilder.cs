@@ -68,6 +68,9 @@ public sealed record PanelInput
 
     /// <summary>Local mode (not signed in): no rooms, no pause, no countdown, no server sync or viewers.</summary>
     public bool LocalMode { get; init; }
+
+    /// <summary>The merge question for this account (<see cref="PanelState.LocalMerge"/>), or null.</summary>
+    public string? LocalMerge { get; init; }
 }
 
 public static class PanelStateBuilder
@@ -140,7 +143,8 @@ public static class PanelStateBuilder
             UiLanguage.Current,
             input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList(),
             input.Settings.IsAdmin && input.SignupInvitesEnabled,
-            input.LocalMode);
+            input.LocalMode,
+            input.LocalMode ? null : input.LocalMerge);
     }
 
     private static string NoTitleLabel(NoTitleRule rule) => UiLanguage.Format(rule.Kind switch

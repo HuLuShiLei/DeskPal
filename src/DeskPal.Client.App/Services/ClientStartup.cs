@@ -77,6 +77,7 @@ public static class ClientStartup
         s.AddSingleton<FolderSyncService>();
         s.AddSingleton<PersonalRules>();
         s.AddSingleton<PersonalDataService>();
+        s.AddSingleton<LocalMergeService>();
         s.AddSingleton(_ => new BuiltinRuleCache(bundled: BuiltinRuleCache.ReadBundled()));
         s.AddSingleton<HubService>();
         s.AddSingleton<RoomState>();

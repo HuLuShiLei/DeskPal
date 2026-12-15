@@ -1,0 +1,432 @@
+{
+  "connection": {
+    "connected": true,
+    "text": "已连接"
+  },
+  "me": {
+    "displayName": "Alice",
+    "view": {
+      "headline": "其他活动",
+      "app": "Cursor",
+      "detail": null,
+      "tone": "other"
+    },
+    "source": "「Cursor」按默认分类识别。",
+    "visible": "其他活动 · Cursor",
+    "paused": false,
+    "pending": {
+      "view": {
+        "headline": "工作中",
+        "app": null,
+        "detail": null,
+        "tone": "work"
+      },
+      "remainingMs": 7000,
+      "totalSeconds": 10,
+      "full": "类别：工作\n应用：Cursor\n标题：plan.md - idea1 - Cursor"
+    },
+    "meta": "已持续 1 分钟",
+    "full": "类别：其他\n应用：Cursor\n标题：roadmap.md - idea1 - Cursor",
+    "userId": "00000000-0000-0000-0000-00000000a11c",
+    "client": "windows",
+    "seenAs": null
+  },
+  "rooms": [
+    {
+      "id": "00000000-0000-0000-0000-0000000000a1",
+      "name": "测试房间",
+      "isOwner": true,
+      "memberCount": 3,
+      "maxMembers": 20,
+      "onlineCount": 2,
+      "joined": "11 月 8 日加入"
+    },
+    {
+      "id": "00000000-0000-0000-0000-0000000000a2",
+      "name": "同事房间",
+      "isOwner": false,
+      "memberCount": 2,
+      "maxMembers": 20,
+      "onlineCount": null,
+      "joined": "11 月 7 日加入"
+    }
+  ],
+  "selectedRoomId": "00000000-0000-0000-0000-0000000000a1",
+  "emptyHint": null,
+  "members": [
+    {
+      "userId": "00000000-0000-0000-0000-000000000b0b",
+      "name": "Bob",
+      "isOwner": false,
+      "online": true,
+      "view": {
+        "headline": "在看视频",
+        "app": "哔哩哔哩",
+        "detail": "【4K】猫猫合集：一只橘猫从早到晚的完整一天，附带三只小猫的成长记录和…",
+        "tone": "relax"
+      },
+      "meta": "已持续 12 分钟",
+      "pinned": true,
+      "blocked": false,
+      "shareStats": true,
+      "client": "mac",
+      "joined": "11 月 9 日加入",
+      "trailing": false
+    },
+    {
+      "userId": "00000000-0000-0000-0000-0000000ca201",
+      "name": "Carol",
+      "isOwner": false,
+      "online": false,
+      "view": {
+        "headline": "离线",
+        "app": null,
+        "detail": null,
+        "tone": "offline"
+      },
+      "meta": "3 小时前在线",
+      "pinned": false,
+      "blocked": false,
+      "shareStats": false,
+      "client": null,
+      "joined": "11 月 10 日加入",
+      "trailing": true
+    }
+  ],
+  "privacy": {
+    "rows": [
+      {
+        "category": "Work",
+        "name": "工作",
+        "level": "StateOnly"
+      },
+      {
+        "category": "Communication",
+        "name": "聊天",
+        "level": "StateOnly"
+      },
+      {
+        "category": "Video",
+        "name": "视频",
+        "level": "Category"
+      },
+      {
+        "category": "Game",
+        "name": "游戏",
+        "level": "Category"
+      },
+      {
+        "category": "Browsing",
+        "name": "浏览网页",
+        "level": "Category"
+      },
+      {
+        "category": "Other",
+        "name": "其他",
+        "level": "Category"
+      }
+    ],
+    "levels": [
+      {
+        "value": "StateOnly",
+        "name": "只显示类别"
+      },
+      {
+        "value": "Category",
+        "name": "显示应用"
+      },
+      {
+        "value": "Detail",
+        "name": "显示详情（标题）"
+      }
+    ],
+    "shareStats": true,
+    "statsDays": 7,
+    "dayOptions": [
+      {
+        "value": 1,
+        "name": "1 天"
+      },
+      {
+        "value": 3,
+        "name": "3 天"
+      },
+      {
+        "value": 7,
+        "name": "7 天"
+      },
+      {
+        "value": 30,
+        "name": "30 天"
+      }
+    ],
+    "sharePausedStats": false
+  },
+  "correction": {
+    "target": "Cursor",
+    "current": "Work",
+    "options": [
+      {
+        "value": "Work",
+        "name": "工作"
+      },
+      {
+        "value": "Communication",
+        "name": "聊天"
+      },
+      {
+        "value": "Video",
+        "name": "视频"
+      },
+      {
+        "value": "Game",
+        "name": "游戏"
+      },
+      {
+        "value": "Browsing",
+        "name": "浏览网页"
+      },
+      {
+        "value": "Other",
+        "name": "其他"
+      }
+    ],
+    "personal": false,
+    "title": "plan.md - idea1 - Cursor",
+    "keyword": null
+  },
+  "settings": {
+    "autoStart": true,
+    "topmost": false,
+    "receiveBeta": true,
+    "updateReady": false,
+    "version": "0.1.1-dev.12",
+    "userName": "alice",
+    "updateActivity": null,
+    "shareUsage": true,
+    "theme": "system",
+    "closeAction": "ask",
+    "language": "system",
+    "isAdmin": true,
+    "idleMinutes": 5,
+    "switchDelaySeconds": 10,
+    "personal": {
+      "accountSync": false,
+      "folder": null,
+      "folderUnavailable": false
+    },
+    "plugins": {
+      "items": [
+        {
+          "id": "user:qq-chat.ps1",
+          "name": "QQ 会话",
+          "version": "0.1",
+          "official": false,
+          "enabled": true,
+          "provides": [
+            "detail"
+          ],
+          "owns": [
+            "detail"
+          ],
+          "state": "running",
+          "notes": [],
+          "actions": [],
+          "apps": [
+            "QQ"
+          ]
+        },
+        {
+          "id": "user:vscode-title.ps1",
+          "name": "VS Code 标题",
+          "version": "0.2",
+          "official": false,
+          "enabled": true,
+          "provides": [
+            "foreground"
+          ],
+          "owns": [
+            "foreground"
+          ],
+          "state": "running",
+          "notes": [],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "user:room-digest.py",
+          "name": "房间摘要",
+          "version": "0.1",
+          "official": false,
+          "enabled": true,
+          "provides": [],
+          "owns": [],
+          "state": "running",
+          "notes": [
+            {
+              "key": "plugin.readsRoom",
+              "text": null,
+              "tone": "info"
+            }
+          ],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "user:spotify.py",
+          "name": "spotify.py",
+          "version": null,
+          "official": false,
+          "enabled": false,
+          "provides": [
+            "foreground",
+            "domain"
+          ],
+          "owns": [],
+          "state": "disabled",
+          "notes": [],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "user:broken.cmd",
+          "name": "broken.cmd",
+          "version": null,
+          "official": false,
+          "enabled": true,
+          "provides": [
+            "media"
+          ],
+          "owns": [],
+          "state": "failed",
+          "notes": [
+            {
+              "key": "plugin.error",
+              "text": "exit code 1",
+              "tone": "warn"
+            }
+          ],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "official:windows",
+          "name": "Windows",
+          "version": null,
+          "official": true,
+          "enabled": true,
+          "provides": [
+            "foreground",
+            "domain",
+            "idle",
+            "lock",
+            "media"
+          ],
+          "owns": [
+            "domain",
+            "idle",
+            "lock",
+            "media"
+          ],
+          "state": "running",
+          "notes": [],
+          "actions": [],
+          "apps": []
+        }
+      ],
+      "unprovided": [],
+      "folder": "C:\\Users\\alice\\AppData\\Roaming\\DeskPal\\plugins"
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
+  },
+  "myRules": [
+    {
+      "kind": "AppTitle",
+      "pattern": "qq/项目组",
+      "name": "QQ",
+      "kindName": "标题包含",
+      "category": "Work",
+      "categoryName": "工作",
+      "shown": "项目组"
+    },
+    {
+      "kind": "Domain",
+      "pattern": "bilibili.com",
+      "name": "哔哩哔哩",
+      "kindName": "网站",
+      "category": "Video",
+      "categoryName": "视频",
+      "shown": "bilibili.com"
+    },
+    {
+      "kind": "Process",
+      "pattern": "wechat",
+      "name": "微信",
+      "kindName": "应用",
+      "category": "Work",
+      "categoryName": "工作",
+      "shown": "wechat"
+    }
+  ],
+  "unclassified": [
+    {
+      "kind": "Process",
+      "pattern": "xmind",
+      "name": "XMind",
+      "today": "今天 42 分钟"
+    },
+    {
+      "kind": "Process",
+      "pattern": "snipaste",
+      "name": "Snipaste",
+      "today": "今天 7 分钟"
+    }
+  ],
+  "whatsNew": null,
+  "usage": {
+    "viewers": [
+      {
+        "name": "Bob",
+        "room": "测试房间",
+        "when": "今天 13:00"
+      },
+      {
+        "name": "Dave",
+        "room": "同事房间",
+        "when": "昨天 12:00"
+      }
+    ],
+    "sync": {
+      "enabled": false,
+      "needsPin": false,
+      "error": null
+    },
+    "folder": {
+      "enabled": false,
+      "path": null,
+      "unavailable": false
+    }
+  },
+  "locale": "zh-CN",
+  "noTitleRules": [
+    {
+      "kind": "App",
+      "pattern": "招商银行",
+      "label": "应用 · 招商银行"
+    },
+    {
+      "kind": "Domain",
+      "pattern": "cmbchina.com",
+      "label": "网址 · cmbchina.com"
+    },
+    {
+      "kind": "Title",
+      "pattern": "病历",
+      "label": "标题含 · 病历"
+    }
+  ],
+  "signupInvites": true,
+  "local": false,
+  "localMerge": "此电脑上有未登录时的记录：\n· 使用统计：12 天\n· 个人分类：8 条\n· 不记录标题：2 条\n\n并入后，这些记录也会出现在账号「Alice」下，是否上传按此账号的同步设置。未登录时的记录保留，退出登录后仍可查看。\n\n此账号仅询问一次。之后如需并入，可在未登录时导出，登录后导入。"
+}
