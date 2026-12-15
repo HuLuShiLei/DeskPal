@@ -16,7 +16,15 @@ namespace DeskPal.Tests.Presence;
 public class ClientRefreshTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("deskpal-refresh-").FullName;
-    private readonly AppSettings _settings = new() { UserId = Guid.NewGuid(), DeviceId = Guid.NewGuid() };
+    private readonly AppSettings _settings = CreateSettings();
+
+    // Already asked about merging local records: otherwise LocalMergeService counts them on a background
+    // thread and raises Changed at an arbitrary moment, which races the tests that count Changed.
+    private static AppSettings CreateSettings()
+    {
+        var userId = Guid.NewGuid();
+        return new AppSettings { UserId = userId, DeviceId = Guid.NewGuid(), LocalMergeAsked = [userId] };
+    }
 
     private ServiceCollection ClientServices()
     {
