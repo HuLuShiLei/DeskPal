@@ -22,7 +22,8 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // 服务器：有已保存的地址时收起成一行，单击「更改」后原地换成输入框，不再收起；没有已保存的地址时直接显示输入框。
-  const [server, setServer] = useState({ url: "", shown: "" });
+  // null：宿主的 login 消息还没到，服务器一块先不画，免得首帧闪出一行空的「服务器 更改」。
+  const [server, setServer] = useState<{ url: string; shown: string } | null>(null);
   const [serverEditing, setServerEditing] = useState(false);
   // 展开后协议在左侧下拉里，主机输入框只放其余部分（主机、端口、路径）。
   const [scheme, setScheme] = useState<Scheme>("https://");
@@ -50,7 +51,7 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
   }, [serverEditing]);
 
   const editServer = () => {
-    const [savedScheme, rest] = splitScheme(server.url);
+    const [savedScheme, rest] = splitScheme(server?.url ?? "");
     setScheme(savedScheme ?? "https://");
     setHost(rest);
     setServerEditing(true);
@@ -128,15 +129,17 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
             </div>
           </div>
         ) : (
-          <div class="login-server">
-            <span>{t("login.server")}</span>
-            <span class="login-server-value" title={server.url}>
-              {server.shown}
-            </span>
-            <button type="button" class="subtle" disabled={busy} onClick={editServer}>
-              {t("login.serverChange")}
-            </button>
-          </div>
+          server && (
+            <div class="login-server">
+              <span>{t("login.server")}</span>
+              <span class="login-server-value" title={server.url}>
+                {server.shown}
+              </span>
+              <button type="button" class="subtle" disabled={busy} onClick={editServer}>
+                {t("login.serverChange")}
+              </button>
+            </div>
+          )
         )}
         <label>
           {t("login.userName")}
