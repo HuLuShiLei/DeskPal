@@ -758,3 +758,9 @@ select.category-select { flex: none; width: 104px; }
 .caption .svg-icon { font-size: 12px; }
 /* 窗口跟随鼠标拖动时不要选中文字或拖出图片。 */
 [data-platform="mac"] .titlebar, [data-platform="mac"] .pin-card, [data-platform="linux"] .titlebar { -webkit-user-drag: none; }
+
+/* 注册邀请码页：筛选用 .segmented，固定宽度靠左，不随内容区拉宽 */
+.segmented.signup-filter { width: 200px; max-width: 100%; }
+/* 切换筛选时，新列表回来之前旧列表变淡（和统计页 .stats-report.busy 一致） */
+.signup-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; transition: opacity 0.15s; }
+.signup-list.busy { opacity: 0.6; }

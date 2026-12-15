@@ -150,10 +150,35 @@ export function createMockTransport(params: URLSearchParams): Transport {
     });
 
   const room = (id: unknown) => state.rooms.find((r) => r.id === id);
-  let signupInvites: SignupInviteItem[] = [
-    { code: "P4W8N2KD", used: false, text: L("11 月 13 日 17:40 生成", "Created Nov 13, 17:40") },
-    { code: "H3T9R6VB", used: true, text: L("Bob（bob）于 11 月 12 日 09:15 注册", "Used by Bob (bob) on Nov 12, 09:15") },
-  ];
+  // ?signup=empty|limit|slow|error|off|notAdmin：注册邀请码页为空、满 100 条、列表晚 1.5 秒返回、加载失败、服务器已关闭、已不是管理员。
+  const signupSample = params.get("signup");
+  let signupInvites: SignupInviteItem[] =
+    signupSample === "empty"
+      ? []
+      : signupSample === "limit"
+        ? Array.from({ length: 100 }, (_, i) => ({ code: `LIMIT${String(i).padStart(3, "0")}`, used: false, text: L("12 月 1 日 08:00 生成", "Created Dec 1, 08:00") }))
+        : [
+            { code: "Q7M3XK9D", used: false, text: L("12 月 15 日 18:02 生成", "Created Dec 15, 18:02") },
+            { code: "P4W8N2KD", used: false, text: L("12 月 14 日 17:40 生成", "Created Dec 14, 17:40") },
+            { code: "H3T9R6VB", used: true, text: L("Bob（bob）于 12 月 12 日 09:15 注册", "Used by Bob (bob) on Dec 12, 09:15") },
+            {
+              code: "M8C4KD7W",
+              used: true,
+              text: L("Christopher Montgomery（christopher_m）于 12 月 3 日 21:47 注册", "Used by Christopher Montgomery (christopher_m) on Dec 3, 21:47"),
+            },
+          ];
+  const signupBlocked = (): CommandResult | null =>
+    signupSample === "off"
+      ? { ok: false, error: L("此服务器已不再要求注册邀请码。重新启动 DeskPal 后不再显示此页。", "This server no longer requires signup invite codes. This page is hidden after DeskPal restarts."), data: { reason: "disabled" } }
+      : signupSample === "notAdmin"
+        ? { ok: false, error: L("只有管理员可以管理注册邀请码", "Only admins can manage signup invite codes"), data: { reason: "notAdmin" } }
+        : null;
+  const signupList = (used: boolean) => signupInvites.filter((i) => i.used === used);
+  // 注册页：?invite=required 时服务器要求注册邀请码；地址里含 invite 的服务器也要求。
+  const requireInvite = (submitted: unknown) => {
+    const url = typeof submitted === "string" ? submitted : savedServer;
+    return params.get("invite") === "required" || url.includes("invite");
+  };
   const newCode = () => Array.from({ length: 8 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
   const roomInvites = new Map<string, string>(state.selectedRoomId ? [[state.selectedRoomId, "K7Q2M9XA"]] : []);
   const inviteOf = (roomId: string) => roomInvites.get(roomId) ?? roomInvites.set(roomId, newCode()).get(roomId)!;
@@ -166,14 +191,33 @@ export function createMockTransport(params: URLSearchParams): Transport {
         return m.password === "wrong"
           ? { ok: false, error: L("用户名或密码错误", "Incorrect user name or password") }
           : { ok: true, error: null };
-      case "auth.register":
+      case "auth.register": {
         if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
-        return m.signupCode === "00000000"
-          ? { ok: false, error: L("注册邀请码无效或已被使用", "This signup invite code is invalid or has already been used") }
-          : { ok: true, error: null };
+        const data = { requireSignupInvite: requireInvite(m.serverUrl) };
+        if (data.requireSignupInvite && !String(m.signupCode ?? "").trim())
+          return { ok: false, error: L("此服务器要求填写注册邀请码。请向管理员索取。", "This server requires a signup invite code. Ask an admin for one."), data };
+        return data.requireSignupInvite && m.signupCode === "00000000"
+          ? {
+              ok: false,
+              error: L(
+                "注册邀请码无效或已被使用。请向管理员索取新的注册邀请码。",
+                "This signup invite code is invalid or has already been used. Ask an admin for a new one.",
+              ),
+              data,
+            }
+          : { ok: true, error: null, data };
+      }
+      case "server.info":
+        if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
+        return { ok: true, error: null, data: { requireSignupInvite: requireInvite(m.serverUrl) } };
       case "signupInvites.list":
-        return { ok: true, error: null, data: signupInvites };
+        if (signupBlocked()) return signupBlocked()!;
+        if (signupSample === "slow") await new Promise((r) => setTimeout(r, 1500));
+        if (signupSample === "error")
+          return { ok: false, error: L("无法连接服务器，请检查网络后重试", "Can't reach the server. Check your network and try again.") };
+        return { ok: true, error: null, data: signupList(m.status === "used") };
       case "signupInvites.create": {
+        if (signupBlocked()) return signupBlocked()!;
         const code = newCode();
         signupInvites = [{ code, used: false, text: L("刚刚生成", "Created just now") }, ...signupInvites];
         return {
@@ -182,10 +226,10 @@ export function createMockTransport(params: URLSearchParams): Transport {
           data: {
             code,
             message: L(
-              "注册邀请码已复制。一个注册邀请码只能注册一个账号，不会过期，没用之前可以在设置里作废。",
-              "Signup invite code copied. Each code registers one account and does not expire. You can revoke it in Settings until it is used.",
+              "已复制到剪贴板。每个注册邀请码只能注册一个账号，长期有效，使用前可以作废。",
+              "Copied to the clipboard. Each code registers one account, does not expire, and can be revoked until it is used.",
             ),
-            items: signupInvites,
+            items: signupList(false),
           },
         };
       }
@@ -193,8 +237,14 @@ export function createMockTransport(params: URLSearchParams): Transport {
         void navigator.clipboard.writeText(String(m.code)).catch(() => {});
         return { ok: true, error: null };
       case "signupInvites.revoke":
+        if (signupBlocked()) return signupBlocked()!;
+        // 第二个未使用的码模拟「作废时刚被人用掉」。
+        if (m.code === "P4W8N2KD") {
+          signupInvites = signupInvites.map((i) => (i.code === m.code ? { ...i, used: true, text: L("Dana（dana）于刚刚注册", "Used by Dana (dana) just now") } : i));
+          return { ok: false, error: L("此注册邀请码已被使用，无法作废", "This signup invite code has already been used and can't be revoked"), data: { reason: "used" } };
+        }
         signupInvites = signupInvites.filter((i) => i.code !== m.code);
-        return { ok: true, error: null, data: signupInvites };
+        return { ok: true, error: null, data: signupList(false) };
       case "room.select":
         state.selectedRoomId = (m.roomId as string | null) ?? null;
         Object.assign(

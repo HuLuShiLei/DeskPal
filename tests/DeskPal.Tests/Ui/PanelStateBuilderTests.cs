@@ -36,6 +36,19 @@ public class PanelStateBuilderTests
     }
 
     [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void Signup_invites_page_needs_an_admin_on_a_server_that_requires_them(bool admin, bool enabled, bool shown)
+    {
+        var input = PanelSamples.Default() with { SignupInvitesEnabled = enabled };
+        input = input with { Settings = input.Settings with { IsAdmin = admin } };
+
+        Assert.Equal(shown, PanelStateBuilder.Build(input).SignupInvites);
+    }
+
+    [Theory]
     [InlineData(30, "刚刚在线", "Last seen just now")]
     [InlineData(-90, "刚刚在线", "Last seen just now")]
     [InlineData(60, "1 分钟前在线", "Last seen 1 min ago")]

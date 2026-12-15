@@ -13,15 +13,23 @@ public sealed class SignupInviteService(DeskPalDbContext db, TimeProvider time)
 
     public static string Normalize(string? code) => code?.Trim().ToUpperInvariant() ?? "";
 
-    public async Task<List<SignupInviteDto>> ListAsync()
+    /// <summary>Newest created first, at most <see cref="ListLimit"/>. Revoked invites are never listed.</summary>
+    /// <param name="used">null: both; false: unused only; true: used only.</param>
+    public async Task<List<SignupInviteDto>> ListAsync(bool? used = null)
     {
-        var invites = await db.SignupInvites.Where(i => i.RevokedAt == null).ToListAsync();
+        var query = db.SignupInvites.Where(i => i.RevokedAt == null);
+        query = used switch
+        {
+            true => query.Where(i => i.UsedBy != null),
+            false => query.Where(i => i.UsedBy == null),
+            null => query,
+        };
+
+        // SQLite cannot order by DateTimeOffset, so the sort runs here.
+        var invites = (await query.ToListAsync()).OrderByDescending(i => i.CreatedAt).Take(ListLimit).ToList();
         var userIds = invites.Where(i => i.UsedBy != null).Select(i => i.UsedBy!.Value).ToList();
         var users = await db.Users.Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id);
         return invites
-            .OrderBy(i => i.UsedBy is null ? 0 : 1)
-            .ThenByDescending(i => i.UsedAt ?? i.CreatedAt)
-            .Take(ListLimit)
             .Select(i => users.TryGetValue(i.UsedBy ?? Guid.Empty, out var user)
                 ? new SignupInviteDto(i.Code, i.CreatedAt, i.UsedAt, user.UserName, user.DisplayName)
                 : new SignupInviteDto(i.Code, i.CreatedAt, i.UsedAt))

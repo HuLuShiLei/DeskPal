@@ -6,7 +6,7 @@ using DeskPal.Shared.Api;
 
 namespace DeskPal.Client.Services;
 
-public sealed class ApiException(string message, int status, Exception? inner = null) : Exception(message, inner)
+public sealed class ApiException(string message, int status, Exception? inner = null, string? code = null) : Exception(message, inner)
 {
     /// <summary><see cref="Status"/> of a request that could not reach the server (no connection, time limit).</summary>
     public const int Unreachable = 0;
@@ -16,6 +16,9 @@ public sealed class ApiException(string message, int status, Exception? inner = 
 
     /// <summary>The HTTP status, or <see cref="Unreachable"/> / <see cref="NoServer"/>.</summary>
     public int Status { get; } = status;
+
+    /// <summary>The server's <see cref="ApiErrorCodes"/> value; null when the reply had no <see cref="ApiError"/> body.</summary>
+    public string? Code { get; } = code;
 }
 
 /// <summary>What <see cref="ApiClient.ProbeAsync"/> found at an address.</summary>
@@ -70,7 +73,9 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
     public Task DeleteAccountAsync(string password) =>
         SendAsync<object?>(HttpMethod.Post, "/api/me/delete", new DeleteAccountRequest(password));
 
-    public Task<List<SignupInviteDto>> GetSignupInvitesAsync() => SendAsync<List<SignupInviteDto>>(HttpMethod.Get, "/api/admin/signup-invites");
+    /// <param name="status"><see cref="SignupInviteDto.StatusUnused"/> or <see cref="SignupInviteDto.StatusUsed"/>.</param>
+    public Task<List<SignupInviteDto>> GetSignupInvitesAsync(string status) =>
+        SendAsync<List<SignupInviteDto>>(HttpMethod.Get, $"/api/admin/signup-invites?status={Uri.EscapeDataString(status)}");
 
     public Task<SignupInviteDto> CreateSignupInviteAsync() => SendAsync<SignupInviteDto>(HttpMethod.Post, "/api/admin/signup-invites", new { });
 
@@ -152,7 +157,10 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
     /// Asks <paramref name="serverUrl"/> (already normalized) for <c>/api/server-info</c> before the login page keeps it,
     /// so a mistyped address or another website is not saved.
     /// </summary>
-    public async Task<ServerProbe> ProbeAsync(string serverUrl)
+    public async Task<ServerProbe> ProbeAsync(string serverUrl) => (await ProbeInfoAsync(serverUrl)).Result;
+
+    /// <summary>Same as <see cref="ProbeAsync"/>; <c>Info</c> is the server's answer when it is <see cref="ServerProbe.DeskPal"/>.</summary>
+    public async Task<(ServerProbe Result, ServerInfoDto? Info)> ProbeInfoAsync(string serverUrl)
     {
         using var timeout = new CancellationTokenSource(ProbeTimeout);
         try
@@ -160,29 +168,29 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
             using var response = await _probe.GetAsync(serverUrl + ServerInfoDto.Path, timeout.Token);
             if ((int)response.StatusCode >= 500)
             {
-                return ServerProbe.Unreachable;
+                return (ServerProbe.Unreachable, null);
             }
 
             if ((int)response.StatusCode is >= 300 and < 400)
             {
-                return ServerProbe.Redirected;
+                return (ServerProbe.Redirected, null);
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                return ServerProbe.NotDeskPal;
+                return (ServerProbe.NotDeskPal, null);
             }
 
             var info = await response.Content.ReadFromJsonAsync<ServerInfoDto>(DeskPalJson.Options, timeout.Token);
-            return info?.Product == ServerInfoDto.ProductName ? ServerProbe.DeskPal : ServerProbe.NotDeskPal;
+            return info?.Product == ServerInfoDto.ProductName ? (ServerProbe.DeskPal, info) : (ServerProbe.NotDeskPal, null);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return ServerProbe.Unreachable;
+            return (ServerProbe.Unreachable, null);
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException)
         {
-            return ServerProbe.NotDeskPal;
+            return (ServerProbe.NotDeskPal, null);
         }
     }
 
@@ -234,7 +242,7 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
                     Unauthorized?.Invoke();
                 }
 
-                throw new ApiException(ApiErrorText.Describe(error?.Code, error?.Args) ?? UiLanguage.Format(Strings.Api_Failed, (int)response.StatusCode), (int)response.StatusCode);
+                throw new ApiException(ApiErrorText.Describe(error?.Code, error?.Args) ?? UiLanguage.Format(Strings.Api_Failed, (int)response.StatusCode), (int)response.StatusCode, code: error?.Code);
             }
 
             if (response.StatusCode == System.Net.HttpStatusCode.NoContent)

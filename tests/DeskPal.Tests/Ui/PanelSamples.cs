@@ -137,6 +137,7 @@ public static class PanelSamples
                 new UnclassifiedApp(RuleKind.Process, "snipaste", "Snipaste", TimeSpan.FromMinutes(7)),
             ],
             Settings = Settings with { IsAdmin = true },
+            SignupInvitesEnabled = true,
             Pinned = [Bob],
             Now = Now,
             ShowUsage = true,

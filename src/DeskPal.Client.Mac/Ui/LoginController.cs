@@ -56,10 +56,10 @@ public sealed class LoginController
         var result = await ClientStartup.SubmitLoginAsync(_settings, _store, _api, command);
         if (command.Id is { } id)
         {
-            _web.Post(new { type = "result", id, ok = result.Ok, error = result.Error });
+            _web.Post(new { type = "result", id, ok = result.Ok, error = result.Error, data = result.Data });
         }
 
-        if (result.Ok)
+        if (ClientStartup.SignsIn(command, result))
         {
             Finish(true);
         }

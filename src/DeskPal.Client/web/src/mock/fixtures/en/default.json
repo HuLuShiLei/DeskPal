@@ -425,5 +425,6 @@
       "pattern": "病历",
       "label": "Title contains · 病历"
     }
-  ]
+  ],
+  "signupInvites": true
 }

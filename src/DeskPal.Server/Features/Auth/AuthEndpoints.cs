@@ -78,7 +78,7 @@ public static partial class AuthEndpoints
             }
 
             sessions.Set(user.Id, user.SessionId);
-            return Results.Ok(new AuthResponse(tokens.Create(user), user.Id, user.UserName, user.DisplayName, IsAdmin: auth.IsAdmin(user.UserName)));
+            return Results.Ok(new AuthResponse(tokens.Create(user), user.Id, user.UserName, user.DisplayName, IsAdmin: auth.IsAdmin(user.UserName), SignupInvitesEnabled: auth.RequireSignupInvite));
         });
 
         group.MapPost("/login", async (LoginRequest req, DeskPalDbContext db, TokenService tokens, SessionCache sessions, RoomNotifier notifier, IOptions<AuthOptions> options) =>
@@ -94,7 +94,7 @@ public static partial class AuthEndpoints
             await db.SaveChangesAsync();
             sessions.Set(user.Id, user.SessionId);
             await notifier.SessionReplacedAsync(user.Id);
-            return Results.Ok(Profile(user, tokens.Create(user), options.Value.IsAdmin(user.UserName)));
+            return Results.Ok(Profile(user, tokens.Create(user), options.Value));
         });
 
         app.MapGet("/api/me", async (HttpContext ctx, DeskPalDbContext db, IOptions<AuthOptions> options) =>
@@ -102,7 +102,7 @@ public static partial class AuthEndpoints
             var user = await db.Users.FindAsync(ctx.User.GetUserId());
             return user is null
                 ? Fail(401, ApiErrorCodes.AccountMissing)
-                : Results.Ok(Profile(user, "", options.Value.IsAdmin(user.UserName)));
+                : Results.Ok(Profile(user, "", options.Value));
         }).RequireAuthorization();
 
         app.MapPut("/api/me/idle-minutes", async (SetIdleMinutesRequest req, HttpContext ctx, DeskPalDbContext db) =>
@@ -183,7 +183,7 @@ public static partial class AuthEndpoints
                 await notifier.MemberRenamedAsync(user.Id, await rooms.GetRoomIdsForUserAsync(user.Id));
             }
 
-            return Results.Ok(Profile(user, "", options.Value.IsAdmin(user.UserName)));
+            return Results.Ok(Profile(user, "", options.Value));
         }).RequireAuthorization();
 
         app.MapPut("/api/me/password", async (ChangePasswordRequest req, HttpContext ctx, AccountService accounts) =>
@@ -211,15 +211,24 @@ public static partial class AuthEndpoints
             return Results.NoContent();
         }).RequireAuthorization();
 
+        // Switch off: the endpoints do not exist (404, like Rules__MaintainerToken empty), whoever asks.
         var admin = app.MapGroup("/api/admin/signup-invites").RequireAuthorization().AddEndpointFilter(async (ctx, next) =>
         {
             var http = ctx.HttpContext;
+            var auth = http.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value;
+            if (!auth.RequireSignupInvite)
+            {
+                return Results.NotFound();
+            }
+
             var user = await http.RequestServices.GetRequiredService<DeskPalDbContext>().Users.FindAsync(http.User.GetUserId());
-            return user is not null && http.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value.IsAdmin(user.UserName)
+            return user is not null && auth.IsAdmin(user.UserName)
                 ? await next(ctx)
                 : Fail(403, ApiErrorCodes.NotAdmin);
         });
-        admin.MapGet("", async (SignupInviteService invites) => Results.Ok(await invites.ListAsync()));
+        admin.MapGet("", async (string? status, SignupInviteService invites) => SignupInviteDto.TryParseStatus(status, out var used)
+            ? Results.Ok(await invites.ListAsync(used))
+            : Results.BadRequest());
         admin.MapPost("", async (HttpContext ctx, SignupInviteService invites) => Results.Ok(await invites.CreateAsync(ctx.User.GetUserId())));
         admin.MapDelete("/{code}", async (string code, SignupInviteService invites) =>
         {
@@ -228,9 +237,9 @@ public static partial class AuthEndpoints
         });
     }
 
-    private static AuthResponse Profile(User user, string token, bool isAdmin) => user.PersonalSync
-        ? new(token, user.Id, user.UserName, user.DisplayName, user.ShareUsage, isAdmin, user.IdleMinutes, PersonalSyncService.ReadPreferences(user), PersonalSync: true)
-        : new(token, user.Id, user.UserName, user.DisplayName, user.ShareUsage, isAdmin);
+    private static AuthResponse Profile(User user, string token, AuthOptions auth) => user.PersonalSync
+        ? new(token, user.Id, user.UserName, user.DisplayName, user.ShareUsage, auth.IsAdmin(user.UserName), user.IdleMinutes, PersonalSyncService.ReadPreferences(user), PersonalSync: true, SignupInvitesEnabled: auth.RequireSignupInvite)
+        : new(token, user.Id, user.UserName, user.DisplayName, user.ShareUsage, auth.IsAdmin(user.UserName), SignupInvitesEnabled: auth.RequireSignupInvite);
 
     private const string InvalidDisplayName = ApiErrorCodes.DisplayNameInvalid;
 

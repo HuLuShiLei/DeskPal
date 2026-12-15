@@ -11,6 +11,9 @@
 - 登录页可以填写要登录的服务器地址，可以连接自己搭建的服务器。客户端不再内置服务器地址，第一次登录时需要填写；升级前已经登录过的不受影响。设置页「账号」中可以看到当前登录的服务器，换服务器要先退出登录。
   en: You can now enter the server to sign in to on the sign-in page, including a server you host yourself. DeskPal no longer comes with a built-in server address, so enter one the first time you sign in; if you signed in before updating, nothing changes. Account in Settings shows which server you're signed in to. To switch servers, sign out first.
 
+- 服务器不要求注册邀请码时，注册页不再显示注册邀请码输入框。管理员的注册邀请码移到左侧导航的「邀请码」页（只在服务器要求注册邀请码时出现），可以按未使用、已使用分开查看。
+  en: The sign-up page now shows the signup invite code box only when the server requires one. Admins now manage signup invite codes on the Invites page in the left navigation, which appears only when the server requires them, and can view unused and used codes separately.
+
 - 设置里的「夜间模式」改名为「外观」。
   en: Renamed the "Theme" setting to "Appearance".
 
