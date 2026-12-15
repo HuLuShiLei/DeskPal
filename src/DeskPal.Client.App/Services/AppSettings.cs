@@ -9,7 +9,8 @@ namespace DeskPal.Client.Services;
 
 public sealed class AppSettings
 {
-    public string ServerUrl { get; set; } = DeskPal.Client.Core.Ui.ServerAddress.Default;
+    /// <summary>Empty on a new install: there is no built-in server, the login page asks for one. Kept on upgrade.</summary>
+    public string ServerUrl { get; set; } = "";
     public Guid UserId { get; set; }
     public string? UserName { get; set; }
     public string? DisplayName { get; set; }

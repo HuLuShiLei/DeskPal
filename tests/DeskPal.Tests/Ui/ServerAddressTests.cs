@@ -31,9 +31,15 @@ public sealed class ServerAddressTests
     public void Shows_addresses_without_https(string url, string shown) => Assert.Equal(shown, ServerAddress.Shown(url));
 
     [Fact]
-    public void New_settings_use_the_official_server()
+    public void New_settings_have_no_server()
     {
-        Assert.Equal("https://deskpal.hafuhafu.cn:36443", new AppSettings().ServerUrl);
-        Assert.Equal(ServerAddress.Default, new AppSettings().ServerUrl);
+        Assert.Equal("", new AppSettings().ServerUrl);
+    }
+
+    [Fact]
+    public void Upgraded_settings_keep_their_server()
+    {
+        var settings = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{"serverUrl":"https://deskpal.hafuhafu.cn:36443"}""", DeskPal.Shared.DeskPalJson.Options)!;
+        Assert.Equal("https://deskpal.hafuhafu.cn:36443", settings.ServerUrl);
     }
 }

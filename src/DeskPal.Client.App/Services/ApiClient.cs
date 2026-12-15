@@ -169,6 +169,11 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool auth = true)
     {
+        if (string.IsNullOrWhiteSpace(settings.ServerUrl))
+        {
+            throw new ApiException(Strings.Login_ServerRequired, 0);
+        }
+
         using var request = new HttpRequestMessage(method, settings.ServerUrl.TrimEnd('/') + path);
         if (body is not null)
         {

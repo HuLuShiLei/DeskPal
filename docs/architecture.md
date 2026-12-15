@@ -164,7 +164,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 | 窗口 | 文件 | 内容 |
 |---|---|---|
 | 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、夜间模式、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
-| 登录 | `Ui/LoginWindow.cs` | 登录和注册。在 Room、Hub 等服务启动之前显示，所以是单独的窗口 |
+| 登录 | `Ui/LoginWindow.cs` | 登录和注册，可以填写服务器地址。在 Room、Hub 等服务启动之前显示，所以是单独的窗口 |
 | 置顶小卡片 | `Ui/MemberCards.cs`、`Ui/MemberCardWindow.cs`、`PinnedMembers`（Client.Core） | 状态页成员行的大头针把该成员置顶到桌面，每人一张 280×84 的卡片（`index.html?page=card`），人数不限。卡片总在最前，不显示在任务栏，不抢焦点；从屏幕右上角往下排，整张可以拖动，双击打开面板，点 × 取消置顶。内容是头像、名字、已持续多久、状态标签，应用名和详情合成一行（C# 算好放在 `card` 消息里）。置顶只存在内存里，属于置顶时所在的房间：切换房间、选「无房间」、该成员退出、被踢出或被我屏蔽时移除，再进入也不恢复，重启后也没有 |
 
 外观按 Windows 11 桌面程序做，不像网页：
@@ -188,13 +188,20 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 方向 | 消息 |
 |---|---|
-| 宿主 → 页面 | `state`（完整的 `PanelState`，变化后最多每 200 毫秒推一次）、`result{id, ok, error, data}`、`dialog{id, kind, message}`、`login{userName, notice}`（不带服务器地址，登录页不显示也不能修改，地址只在 `settings.json` 的 `serverUrl`） |
+| 宿主 → 页面 | `state`（完整的 `PanelState`，变化后最多每 200 毫秒推一次）、`result{id, ok, error, data}`、`dialog{id, kind, message}`、`login{userName, notice, server, serverShown}`（`server` 是已保存的地址，全新安装为空；`serverShown` 是显示形式，见「服务器地址」） |
 | 页面 → 宿主，要回复 | `{id, type, ...}`：`room.*`、`presence.pause / correct / resetCorrection`、`rules.set / delete`、`stats.query / app / export / import / clear`、`noTitle.add / remove`、`personal.sync.enable / disable`、`personal.folder.choose / stop`、`personal.export / import`、`settings.autoStart / topmost / shareUsage / theme / closeAction / language`、`update.check / beta / restart`、`changelog.seen`、`logs.open`、`auth.login / register / logout` |
 | 页面 → 宿主，不回复 | `ready`、`dialog.answer{dialogId, ok}`、`window.minimize`、`window.close`、`window.quit` |
 
 `PanelState` 由 `PanelStateBuilder` 在 Client.Core 里生成，界面上的文字（连接状态、空提示、识别方式（悬停问号显示）、待提交状态、我的分类、待归类）都在 C# 里算好。状态页不显示「房间成员看到」，页面只负责显示。页面写「房间」，不写 Room。`PanelFixtureTests` 把几组样例按中文、英文各序列化一份到 `web/src/mock/fixtures/` 和 `fixtures/en/`，不一致就失败，改了 `PanelState` 或文案后用 `DESKPAL_UPDATE_FIXTURES=1` 运行测试更新。
 
-在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页，发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
+### 服务器地址
+
+- 只在登录页改，没有内置默认值：全新安装时登录页地址为空、必填；老版本升级保留 `settings.json` 里的 `serverUrl`，已登录的直接进面板。已登录时设置页「账号」只读显示，换服务器要先退出登录。只记一个地址，不做历史列表。
+- 规范化（`ServerAddress.Normalize`，Client.Core）：去掉首尾空格和末尾 `/`；没写协议补 `https://`；只接受 `http`、`https`，允许端口和路径前缀，不接受用户名密码、查询串和 `#`。显示形式（`ServerAddress.Shown`）去掉 `https://`，`http://` 和路径前缀保留，由 C# 算好传给页面（登录页的 `login` 消息、`SettingsView.Server`/`ServerShown`）。
+- 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。
+- 不同服务器的账号数据天然分开：使用统计、个人数据都按 Server 发的 `UserId` 存放。退出登录会重启客户端，Hub 和接口都用新地址。
+
+在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页（`&server=none|custom|long` 换成没有已保存地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、以 `ftp://` 开头、含 `unreachable`、含 `example.com` 分别返回对应报错），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
 
 ## 使用统计
 
@@ -244,7 +251,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 ## REST 接口
 
-除注册、登录、`/health`、内置规则和规则库候选外都要求 `Authorization: Bearer <token>`。错误返回 `{ "code": "错误码", "args": { ... } }`，不带给用户看的文字，见「多语言」。
+除注册、登录、`/health`、`/api/server-info`、内置规则和规则库候选外都要求 `Authorization: Bearer <token>`。错误返回 `{ "code": "错误码", "args": { ... } }`，不带给用户看的文字，见「多语言」。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -288,6 +295,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 | GET/PUT | `/api/rooms/{id}/privacy` | 我在该 Room 的隐私配置。`PrivacyProfileDto` 的 `shareStats`、`statsDays`、`sharePausedStats` 为空时保留原值；`statsDays` 只能是 1、3、7、30，否则返回 400。公开开关变化，或公开时天数变化，广播 `room.memberSharingChanged`。`RoomMemberDto` 带每个成员的 `shareStats`、`statsDays` |
 | GET | `/api/rules/builtin?version=N` | 内置规则和游戏库目录（`folders`）；版本相同时 `rules`、`folders` 为 null |
 | GET | `/api/rules/candidates` | 规则库候选（`RuleCandidatesResponse`），请求头 `X-DeskPal-Maintainer` 要等于 `Rules:MaintainerToken`，否则 404 |
+| GET | `/api/server-info` | 匿名。返回 `ServerInfoDto`：`product`（固定 `DeskPal`）和 `requireSignupInvite`（同 `Auth:RequireSignupInvite`）。登录页保存地址前用它确认是 DeskPal 的服务器 |
 | GET | `/health` | 健康检查，返回 `status` 和 `revision`（镜像构建时的 Git 提交号，本地运行为空） |
 
 ## Hub
@@ -338,7 +346,7 @@ Server 启动时自动执行还没应用的迁移，部署不需要手动删除�
 
 | 文件 | 内容 |
 |---|---|
-| `settings.json` | Server 地址（默认 `https://deskpal.hafuhafu.cn:36443`，界面上不显示也不能修改，联调时只能改这里）、当前用户、DPAPI 加密的 token、选中的 Room、是否为无房间（`noRoom`）、空闲和防抖参数、暂停分享、是否加入测试版（`includePrerelease`，空则沿用安装渠道）、是否分享使用数据（`shareUsage`，以 Server 为准）、关闭按钮（`closeAction`：`ask`、`minimize`、`tray`、`quit`）、本机设备号（`deviceId`，写进统计片段）、是否开启同步到账号（`personalSync`）、偏好设置的修改时间（`preferencesUpdatedAt`，同步文件夹用）、个人数据的同步文件夹（`personalFolder`）。旧版本的不记录标题（`noTitleRules`）在启动时迁移到 `personal\<userId>.json` 后清空 |
+| `settings.json` | Server 地址（`serverUrl`，没有内置默认值，全新安装为空；在登录页填写，探测成功后保存，见「服务器地址」；联调也可以直接改这里）、当前用户、DPAPI 加密的 token、选中的 Room、是否为无房间（`noRoom`）、空闲和防抖参数、暂停分享、是否加入测试版（`includePrerelease`，空则沿用安装渠道）、是否分享使用数据（`shareUsage`，以 Server 为准）、关闭按钮（`closeAction`：`ask`、`minimize`、`tray`、`quit`）、本机设备号（`deviceId`，写进统计片段）、是否开启同步到账号（`personalSync`）、偏好设置的修改时间（`preferencesUpdatedAt`，同步文件夹用）、个人数据的同步文件夹（`personalFolder`）。旧版本的不记录标题（`noTitleRules`）在启动时迁移到 `personal\<userId>.json` 后清空 |
 | `usage\<userId>.db` | 使用统计（SQLite），见「使用统计」。卸载不删除，可以在统计页清除 |
 | `usage\<userId>.sync-key` | 同步到服务器的盐和密钥（JSON，密钥用 DPAPI 加密）。关闭同步、发现已在别处关闭或 PIN 码已更换、退出登录时删除 |
 | `usage\<userId>.folder-sync` | 同步文件夹的路径、盐和密钥（JSON，密钥用 DPAPI 加密）。停止同步、发现文件夹已重新设置、退出登录时删除 |

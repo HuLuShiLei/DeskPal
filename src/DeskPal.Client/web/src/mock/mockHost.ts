@@ -104,6 +104,26 @@ export function createMockTransport(params: URLSearchParams): Transport {
   if (personalSample === "account") state.settings.personal = { accountSync: true, folder: null, folderUnavailable: false };
   else if (personalSample === "folder" || personalSample === "unavailable")
     state.settings.personal = { accountSync: false, folder: folderPath, folderUnavailable: personalSample === "unavailable" };
+  // 已保存的服务器地址。&server=none：全新安装，没有地址；&server=custom：局域网的 http 地址；&server=long：很长的地址（看单行省略）。
+  // 显示形式和 C# 的 ServerAddress.Shown 一致。
+  const savedServer =
+    { none: "", custom: "http://192.168.1.20:5180", long: "https://deskpal-selfhosted.internal.example-company.com:8443/deskpal" }[
+      params.get("server") ?? ""
+    ] ?? "https://deskpal.hafuhafu.cn:36443";
+  const shownServer = (url: string) => url.replace(/^https:\/\//, "");
+  state.settings.server = savedServer;
+  state.settings.serverShown = shownServer(savedServer);
+  // 登录页提交时模拟探测：空、ftp://、含 unreachable、含 example.com 各返回一种报错。
+  const probeError = (submitted: unknown) => {
+    const url = (typeof submitted === "string" ? submitted : savedServer).trim();
+    if (!url) return L("请输入服务器地址。", "Enter a server address.");
+    if (/^ftp:\/\//i.test(url))
+      return L("服务器地址格式不正确。仅支持 http:// 和 https:// 开头的地址。", "The server address isn't valid. Only http:// and https:// addresses are supported.");
+    if (url.includes("unreachable"))
+      return L("无法连接此服务器。请检查服务器地址和网络后重试。", "Can't reach this server. Check the address and your network, then try again.");
+    if (url.includes("example.com")) return L("此地址不是 DeskPal 服务器。请检查服务器地址。", "This address isn't a DeskPal server. Check the address.");
+    return null;
+  };
   const fail = params.has("fail");
   const login = params.get("page") === "login";
   const card = params.get("page") === "card";
@@ -133,10 +153,12 @@ export function createMockTransport(params: URLSearchParams): Transport {
     if (fail) return { ok: false, error: L("服务器暂时不可用，请稍后再试", "The server is temporarily unavailable. Try again later.") };
     switch (m.type) {
       case "auth.login":
+        if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
         return m.password === "wrong"
           ? { ok: false, error: L("用户名或密码错误", "Incorrect user name or password") }
           : { ok: true, error: null };
       case "auth.register":
+        if (probeError(m.serverUrl)) return { ok: false, error: probeError(m.serverUrl) };
         return m.signupCode === "00000000"
           ? { ok: false, error: L("注册邀请码无效或已被使用", "This signup invite code is invalid or has already been used") }
           : { ok: true, error: null };
@@ -483,6 +505,8 @@ export function createMockTransport(params: URLSearchParams): Transport {
             type: "login",
             userName: "alice",
             notice: params.has("signedOut") ? L("账号已在另一台电脑登录，这台电脑已退出。请重新登录。", "Your account was signed in on another computer, so this one was signed out. Sign in again to continue.") : null,
+            server: savedServer,
+            serverShown: shownServer(savedServer),
           });
         else if (card) {
           const member = state.members[0];

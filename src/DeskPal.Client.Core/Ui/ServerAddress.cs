@@ -2,13 +2,11 @@ namespace DeskPal.Client.Core.Ui;
 
 /// <summary>
 /// The server address typed on the login page and kept in settings.json. Only http and https; a port and a path prefix
-/// are allowed. Shown without https:// on the login page and in Settings.
+/// are allowed. Shown without https:// on the login page and in Settings. There is no built-in default: a new install
+/// starts with an empty address the user has to fill in.
 /// </summary>
 public static class ServerAddress
 {
-    /// <summary>The official server, used until the user signs in to another one.</summary>
-    public const string Default = "https://deskpal.hafuhafu.cn:36443";
-
     /// <summary>
     /// Trims spaces and the trailing /, adds https:// when no scheme is written, and accepts only http and https.
     /// Returns null for an empty or otherwise unusable address.

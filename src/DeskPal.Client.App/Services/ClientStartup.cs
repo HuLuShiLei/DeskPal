@@ -73,7 +73,8 @@ public static class ClientStartup
     /// </summary>
     public static async Task<bool> RestoreSessionAsync(AppSettings settings, SettingsStore store, ApiClient api, ClientLogFiles logs, Ref<string?> notice)
     {
-        if (settings.GetToken() is null)
+        // Without an address there is nothing to check the token with; the login page asks for one.
+        if (settings.GetToken() is null || ServerAddress.Normalize(settings.ServerUrl) is null)
         {
             return false;
         }
@@ -195,7 +196,7 @@ public static class ClientStartup
         switch (await api.ProbeAsync(url))
         {
             case ServerProbe.Unreachable:
-                return url == ServerAddress.Default ? Strings.Api_Unreachable : Strings.Login_ServerUnreachable;
+                return Strings.Login_ServerUnreachable;
             case ServerProbe.NotDeskPal:
                 return Strings.Login_ServerNotDeskPal;
         }
@@ -217,7 +218,6 @@ public static class ClientStartup
         notice,
         server = ServerAddress.Normalize(settings.ServerUrl) ?? settings.ServerUrl,
         serverShown = ServerAddress.Shown(settings.ServerUrl),
-        defaultServer = ServerAddress.Default,
     };
 
     /// <summary>Connects the services to each other once the host is built. Call before the host starts.</summary>

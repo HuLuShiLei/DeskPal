@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using DeskPal.Client.Core.Localization;
-using DeskPal.Client.Core.Ui;
 using DeskPal.Client.Services;
 
 namespace DeskPal.Tests.Ui;
@@ -23,6 +22,19 @@ public sealed class LoginServerTests
         Assert.Equal("https://deskpal.example.com", settings.ServerUrl);
         Assert.Equal(1, saves);
         Assert.Equal("https://deskpal.example.com/api/server-info", Assert.Single(handler.Requests).ToString());
+    }
+
+    [Fact]
+    public async Task A_new_install_has_to_enter_an_address()
+    {
+        var settings = new AppSettings();
+        var handler = new FakeHandler(_ => throw new InvalidOperationException("no request expected"));
+        var saves = 0;
+
+        Assert.Equal(Strings.Login_ServerRequired, await ClientStartup.UseServerAsync(settings, new ApiClient(settings, handler), null, () => saves++));
+
+        Assert.Empty(handler.Requests);
+        Assert.Equal(("", 0), (settings.ServerUrl, saves));
     }
 
     [Fact]
@@ -48,7 +60,6 @@ public sealed class LoginServerTests
         { "notfound.example", nameof(Strings.Login_ServerNotDeskPal) },
         { "html.example", nameof(Strings.Login_ServerNotDeskPal) },
         { "other.example", nameof(Strings.Login_ServerNotDeskPal) },
-        { ServerAddress.Default, nameof(Strings.Api_Unreachable) },
     };
 
     [Theory]
