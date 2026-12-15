@@ -60,6 +60,7 @@ public sealed class LoginServerTests
         { "notfound.example", nameof(Strings.Login_ServerNotDeskPal) },
         { "html.example", nameof(Strings.Login_ServerNotDeskPal) },
         { "other.example", nameof(Strings.Login_ServerNotDeskPal) },
+        { "http://redirect.example", nameof(Strings.Login_ServerRedirected) },
     };
 
     [Theory]
@@ -81,12 +82,44 @@ public sealed class LoginServerTests
         }
     }
 
+    [Fact]
+    public async Task The_real_probe_does_not_follow_redirects()
+    {
+        // A local server that sends everything on to https, like a server that only speaks https.
+        var port = FreePort();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        var serve = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            context.Response.StatusCode = 301;
+            context.Response.RedirectLocation = $"https://127.0.0.1:{port}/api/server-info";
+            context.Response.Close();
+        });
+
+        var probe = await new ApiClient(new AppSettings()).ProbeAsync($"http://127.0.0.1:{port}");
+
+        await serve;
+        Assert.Equal(ServerProbe.Redirected, probe);
+    }
+
+    private static int FreePort()
+    {
+        var socket = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        socket.Start();
+        var port = ((IPEndPoint)socket.LocalEndpoint).Port;
+        socket.Stop();
+        return port;
+    }
+
     private static HttpResponseMessage Respond(Uri uri) => uri.Host switch
     {
         "timeout.example" => throw new TaskCanceledException(),
         "error500.example" => new HttpResponseMessage(HttpStatusCode.InternalServerError),
         "notfound.example" => new HttpResponseMessage(HttpStatusCode.NotFound),
         "html.example" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html></html>", Encoding.UTF8, "text/html") },
+        "redirect.example" => new HttpResponseMessage(HttpStatusCode.MovedPermanently) { Headers = { Location = new Uri("https://redirect.example/api/server-info") } },
         "other.example" => Json("""{"product":"Other","requireSignupInvite":false}"""),
         _ => throw new HttpRequestException("No such host"),
     };

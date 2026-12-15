@@ -8,6 +8,13 @@ namespace DeskPal.Client.Services;
 
 public sealed class ApiException(string message, int status, Exception? inner = null) : Exception(message, inner)
 {
+    /// <summary><see cref="Status"/> of a request that could not reach the server (no connection, time limit).</summary>
+    public const int Unreachable = 0;
+
+    /// <summary><see cref="Status"/> when no server address is saved, so no request was sent. Not the same as <see cref="Unreachable"/>.</summary>
+    public const int NoServer = -1;
+
+    /// <summary>The HTTP status, or <see cref="Unreachable"/> / <see cref="NoServer"/>.</summary>
     public int Status { get; } = status;
 }
 
@@ -21,6 +28,12 @@ public enum ServerProbe
 
     /// <summary>Answered, but not as a DeskPal server: a 4xx, not JSON, or another product.</summary>
     NotDeskPal,
+
+    /// <summary>
+    /// Answered with a redirect (3xx), usually http sent on to https. Not followed: the address typed would be saved
+    /// while the server lives elsewhere, and a later sign-in POST answered with 301 or 302 would be resent as GET.
+    /// </summary>
+    Redirected,
 }
 
 /// <param name="handler">Only tests pass one.</param>
@@ -29,6 +42,9 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
 
     private readonly HttpClient _http = new(handler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>Does not follow redirects, see <see cref="ServerProbe.Redirected"/>.</summary>
+    private readonly HttpClient _probe = new(handler ?? new HttpClientHandler { AllowAutoRedirect = false }, disposeHandler: handler is null);
 
     /// <summary>A signed-in request was rejected: the account signed in on another computer, or the token expired.</summary>
     public event Action? Unauthorized;
@@ -141,10 +157,15 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
         using var timeout = new CancellationTokenSource(ProbeTimeout);
         try
         {
-            using var response = await _http.GetAsync(serverUrl + ServerInfoDto.Path, timeout.Token);
+            using var response = await _probe.GetAsync(serverUrl + ServerInfoDto.Path, timeout.Token);
             if ((int)response.StatusCode >= 500)
             {
                 return ServerProbe.Unreachable;
+            }
+
+            if ((int)response.StatusCode is >= 300 and < 400)
+            {
+                return ServerProbe.Redirected;
             }
 
             if (!response.IsSuccessStatusCode)
@@ -171,7 +192,7 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
     {
         if (string.IsNullOrWhiteSpace(settings.ServerUrl))
         {
-            throw new ApiException(Strings.Login_ServerRequired, 0);
+            throw new ApiException(Strings.Login_ServerRequired, ApiException.NoServer);
         }
 
         using var request = new HttpRequestMessage(method, settings.ServerUrl.TrimEnd('/') + path);
@@ -192,7 +213,7 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new ApiException(Strings.Api_Unreachable, 0, ex);
+            throw new ApiException(Strings.Api_Unreachable, ApiException.Unreachable, ex);
         }
 
         using (response)

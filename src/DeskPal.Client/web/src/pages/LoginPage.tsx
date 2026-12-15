@@ -68,7 +68,6 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
     setHost(input.value);
   };
 
-
   const submit = async (e: Event) => {
     e.preventDefault();
     setError(null);

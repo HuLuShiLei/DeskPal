@@ -60,6 +60,7 @@ mockup：`mockup.html`（直接引用 `src/DeskPal.Client/web/src/styles.css`；
 - **地址格式不对**（主机框里写了别的协议、无法解析）：不发请求，显示格式报错。
 - **连不上**（连接失败、超时约 5 秒、服务器返回 5xx）：显示「无法连接此服务器…」。
 - **连上了但不是 DeskPal**（返回 4xx、不是 JSON、没有 DeskPal 的产品标识）：显示「此地址不是 DeskPal 服务器…」。
+- **地址会跳转**（返回 3xx，常见是 http 跳到 https）：探测不跟随跳转，显示「此地址会跳转到其他地址…」，已保存的地址不变。理由：跟随跳转会把用户填的原地址存下来，之后登录的 POST 遇到 301、302 会被改成 GET 重发，报错看不懂且密码已经发出去一次。
 - 以上四种都不修改已保存的地址；全新安装时失败后仍是空的已保存地址，下次打开登录页仍直接显示输入框。
 - **探测成功、登录失败**（密码错误等）：地址已保存（plan 口径），登录页报错照现有文案；下次打开登录页显示收起的一行。
 - **再次打开登录页**（退出登录、登录失效、重启）：有已保存地址就收起，没有就直接显示输入框。
@@ -106,6 +107,7 @@ mockup：`mockup.html`（直接引用 `src/DeskPal.Client/web/src/styles.css`；
 | 报错 · 格式不对 | `Login_ServerInvalid` | 服务器地址格式不正确。仅支持 http:// 和 https:// 开头的地址。 | The server address isn't valid. Only http:// and https:// addresses are supported. | 非 http/https 协议、无法解析 |
 | 报错 · 连不上 | `Login_ServerUnreachable` | 无法连接此服务器。请检查服务器地址和网络后重试。 | Can't reach this server. Check the address and your network, then try again. | 连接失败、超时、5xx |
 | 报错 · 不是 DeskPal | `Login_ServerNotDeskPal` | 此地址不是 DeskPal 服务器。请检查服务器地址。 | This address isn't a DeskPal server. Check the address. | 4xx、非 JSON、产品标识不对 |
+| 报错 · 地址会跳转 | `Login_ServerRedirected` | 此地址会跳转到其他地址。请检查协议（http:// 或 https://）和服务器地址。 | This address redirects somewhere else. Check the protocol (http:// or https://) and the server address. | 3xx，探测不跟随跳转。开发拟稿（2026-12-15 用户采纳评审建议），待走查确认 |
 | 提交中按钮 | `common.pleaseWait`（已有） | 请稍候… | Please wait… | 不新增 |
 | 设置页 · 行标题 | `settings.server` | 服务器 | Server | |
 | 设置页 · 「?」说明 | `settings.serverHint` | 退出登录后可在登录页更换服务器 | Sign out to switch servers on the sign-in page | 单句，不加句号 |

@@ -103,7 +103,7 @@ public static class ClientStartup
             logs.Write("INF", "DeskPal", "Saved session restored");
             return true;
         }
-        catch (ApiException ex) when (ex.Status == 0)
+        catch (ApiException ex) when (ex.Status == ApiException.Unreachable)
         {
             logs.Write("INF", "DeskPal", "Saved session kept because the server was unreachable");
             return true;
@@ -199,6 +199,8 @@ public static class ClientStartup
                 return Strings.Login_ServerUnreachable;
             case ServerProbe.NotDeskPal:
                 return Strings.Login_ServerNotDeskPal;
+            case ServerProbe.Redirected:
+                return Strings.Login_ServerRedirected;
         }
 
         if (settings.ServerUrl != url)

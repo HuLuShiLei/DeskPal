@@ -116,7 +116,7 @@ export function createMockTransport(params: URLSearchParams): Transport {
     state.settings.server = savedServer;
     state.settings.serverShown = shownServer(savedServer);
   }
-  // 登录页提交时模拟探测（地址已由页面拼好）：空、含 ftp://、含 unreachable、含 notdeskpal 各返回一种报错。
+  // 登录页提交时模拟探测（地址已由页面拼好）：空、含 ftp://、含 unreachable、含 notdeskpal、含 redirect 各返回一种报错。
   const probeError = (submitted: unknown) => {
     const url = (typeof submitted === "string" ? submitted : savedServer).trim();
     if (!url) return L("请输入服务器地址。", "Enter a server address.");
@@ -125,6 +125,11 @@ export function createMockTransport(params: URLSearchParams): Transport {
     if (url.includes("unreachable"))
       return L("无法连接此服务器。请检查服务器地址和网络后重试。", "Can't reach this server. Check the address and your network, then try again.");
     if (url.includes("notdeskpal")) return L("此地址不是 DeskPal 服务器。请检查服务器地址。", "This address isn't a DeskPal server. Check the address.");
+    if (url.includes("redirect"))
+      return L(
+        "此地址会跳转到其他地址。请检查协议（http:// 或 https://）和服务器地址。",
+        "This address redirects somewhere else. Check the protocol (http:// or https://) and the server address.",
+      );
     return null;
   };
   const fail = params.has("fail");
