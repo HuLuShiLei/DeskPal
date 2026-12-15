@@ -1,0 +1,188 @@
+<!doctype html>
+<!--
+  HL-23 离线使用（未登录，仅在本机使用）的 mockup。
+  直接引用项目真实样式 styles.css；本文件 <style> 开头「新增样式」一段，开发照抄进 styles.css。
+  不带参数打开：所有状态并排。?state=<名称> 只显示一个状态，可加 &lang=en、&theme=dark。
+  状态：
+    login        登录页（有已保存地址），底部「不登录使用」
+    login-first  登录页（全新安装，没有已保存地址）
+    register     注册页（展开地址 + 注册邀请码，最高的一种表单），确认 640 高度放得下
+    busy         登录提交中，「不登录使用」禁用
+    home         未登录 · 首页
+    room         未登录 · 房间页
+    settings     未登录 · 设置页（上半）
+    settings-2   未登录 · 设置页（下半）
+    stats        未登录 · 统计页「数据和隐私」
+    clear        未登录 · 清除全部统计的确认
+    merge        登录后第一次进入面板：并入询问
+    pending      已登录、断网、开启同步到账号，有待上传的修改
+  图标在 Linux 下没有 Segoe Fluent Icons，显示为空白，和真实客户端的 Linux 截图一致。
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>HL-23 离线使用 mockup</title>
+<link rel="stylesheet" href="../../../src/DeskPal.Client/web/src/styles.css" />
+<style>
+  /* ---- 新增样式（照抄进 styles.css） ---- */
+
+  /* 登录页：主按钮下面的「不登录使用」，和主按钮同宽、弱化 */
+  .login .local-entry { width: 100%; min-height: 30px; margin-top: -4px; color: var(--muted); }
+
+  /* 未登录时房间页的说明卡片：标题、说明、按钮纵向排列，按钮靠左 */
+  .card.signin-card { display: grid; gap: 6px; justify-items: start; padding: 14px; }
+  .signin-card .row-title { font-size: 14px; font-weight: 600; }
+  .signin-card .row-title, .signin-card .sub { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .signin-card .sub { line-height: 1.5; }
+  .signin-card button { margin-top: 6px; }
+
+  /* ---- 以下只用于 mockup 展示 ---- */
+  .page { animation: none !important; }
+  .mk-grid { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; background: #888; }
+  .mk-grid figure { margin: 0; }
+  .mk-grid figcaption { font: 13px sans-serif; color: #fff; margin-bottom: 6px; }
+  .mk-grid iframe { border: 0; background: var(--bg); display: block; }
+  html.mk-index, html.mk-index body { overflow: auto; height: auto; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const p = new URLSearchParams(location.search);
+const state = p.get("state");
+const en = p.get("lang") === "en";
+if (p.get("theme") === "dark") document.documentElement.classList.add("dark");
+const L = (zh, e) => (en ? e : zh);
+
+const LOGIN = ["login", "login-first", "register", "busy"];
+const ALL = [...LOGIN, "home", "room", "settings", "settings-2", "stats", "clear", "merge", "pending"];
+
+if (!state) {
+  document.documentElement.classList.add("mk-index");
+  const cell = (s, extra) => {
+    const w = LOGIN.includes(s) ? 380 : 400;
+    return `<figure><figcaption>${s}${extra ? " · en" : ""}</figcaption><iframe style="width:${w}px;height:640px" src="?state=${s}${extra}"></iframe></figure>`;
+  };
+  document.getElementById("app").outerHTML = `<div class="mk-grid">${ALL.flatMap((s) => [cell(s, ""), cell(s, "&lang=en")]).join("")}</div>`;
+} else {
+  document.getElementById("app").innerHTML = render(state);
+  if (state === "settings-2" || state === "stats") {
+    const c = document.querySelector(".content");
+    c.scrollTop = c.scrollHeight;
+  }
+}
+
+/* ---------- 共用片段 ---------- */
+function icon() { return `<span class="icon" aria-hidden="true"></span>`; }
+function caption() {
+  return `<div class="caption-buttons"><button class="caption" title="${L("最小化", "Minimize")}">${icon()}</button><button class="caption close" title="${L("关闭", "Close")}">${icon()}</button></div>`;
+}
+function sw(on) {
+  return `<button type="button" role="switch" class="switch" aria-checked="${on}"><span class="switch-text">${on ? L("开", "On") : L("关", "Off")}</span><span class="switch-track"><span class="switch-thumb"></span></span></button>`;
+}
+function hint(text) { return `<span class="hint"><button type="button" class="hint-button" aria-label="${text}" title="${text}">?</button></span>`; }
+function row(title, control = "", { hintText, desc } = {}) {
+  return `<div class="setting-row"><div class="setting-text"><div class="setting-title"><span>${title}</span>${hintText ? hint(hintText) : ""}</div>${desc ? `<p class="setting-desc">${desc}</p>` : ""}</div>${control ? `<div class="setting-control">${control}</div>` : ""}</div>`;
+}
+function select(text) { return `<select><option>${text}</option></select>`; }
+function section(title, body) {
+  return `<section class="section"><div class="section-head"><h2>${title}</h2></div>${body}</section>`;
+}
+
+/* ---------- 登录页 ---------- */
+function login(s) {
+  const register = s === "register";
+  const busy = s === "busy";
+  const first = s === "login-first";
+  const server = register || first
+    ? `<div class="login-field"><label>${L("服务器地址", "Server address")}</label><div class="address-input"><select><option>https://</option></select><input value="${first ? "" : "deskpal.example.com"}" placeholder="${L("例如 deskpal.example.com", "e.g. deskpal.example.com")}"></div></div>`
+    : `<div class="login-server"><span>${L("服务器", "Server")}</span><span class="login-server-value">deskpal.example.com</span><button type="button" class="subtle"${busy ? " disabled" : ""}>${L("更改", "Change")}</button></div>`;
+  const fields = [
+    `<label>${L("用户名", "User name")}<input value="${first ? "" : "alice"}"></label>`,
+    `<label>${L("密码", "Password")}<input type="password" value="${busy ? "12345678" : ""}"></label>`,
+    register ? `<label>${L("显示名称", "Display name")}<input value="Alice"></label>` : "",
+    register ? `<label>${L("注册邀请码", "Signup invite code")}<input placeholder="${L("向管理员索取", "Ask your administrator")}"></label>` : "",
+  ].join("");
+  const err = first ? `<p class="infobar error" role="alert">${icon()}${L("无法连接此服务器。请检查服务器地址和网络后重试。", "Can't reach this server. Check the address and your network, then try again.")}</p>` : "";
+  const primary = busy ? L("请稍候…", "Please wait…") : register ? L("注册", "Sign up") : L("登录", "Sign in");
+  return `<div class="window"><div class="chrome"><header class="titlebar"><span class="app-title">${register ? L("注册 DeskPal", "Sign up for DeskPal") : L("登录 DeskPal", "Sign in to DeskPal")}</span><div class="titlebar-content"></div>${caption()}</header></div>
+  <form class="login" onsubmit="return false">
+    <div class="login-brand"><span class="app-mark large" aria-hidden="true">D</span><h1>DeskPal</h1><p class="hint-text">${L("查看房间成员的实时状态", "Live status for your room")}</p></div>
+    <div class="segmented" role="tablist"><button type="button" role="tab" aria-selected="${!register}">${L("登录", "Sign in")}</button><button type="button" role="tab" aria-selected="${register}">${L("注册", "Sign up")}</button></div>
+    ${server}${fields}${err}
+    <button type="submit" class="primary wide"${busy ? " disabled" : ""}>${primary}</button>
+    <button type="button" class="subtle local-entry" title="${L("不连接服务器，房间不可用。之后可在设置中登录", "Rooms are unavailable without a server. You can sign in later in Settings")}"${busy ? " disabled" : ""}>${L("不登录使用", "Use without signing in")}</button>
+  </form></div>`;
+}
+
+/* ---------- 面板外框 ---------- */
+function shell(tab, content, { local = true, offline = false } = {}) {
+  const tabs = [["status", L("首页", "Home")], ["stats", L("统计", "Stats")], ["room", L("房间", "Rooms")], ["rules", L("规则", "Rules")], ["settings", L("设置", "Settings")]];
+  const switcher = local ? "" : `<div class="flyout-root"><button class="flyout-button"><span class="room-badge small tv-relax">${L("测", "T")}</span><span class="flyout-label">${L("测试房间", "Test room")}</span><span class="flyout-meta">${offline ? "" : `<span class="online-dot"></span>${L("2 人在线", "2 online")}`}</span>${icon()}</button></div>`;
+  const conn = local ? "" : `<span class="${offline ? "rail-conn" : "rail-conn ok"}" title="${offline ? L("未连接服务器，稍后自动重试", "Not connected. Retrying shortly") : L("已连接", "Connected")}"></span>`;
+  const warn = offline ? `<p class="infobar warning" role="status">${icon()}${L("未连接服务器，稍后自动重试", "Not connected. Retrying shortly")}</p>` : "";
+  return `<div class="window"><div class="chrome"><header class="titlebar"><span class="wordmark">Desk<span class="wordmark-accent">Pal</span></span><div class="titlebar-content">${switcher}</div>${caption()}</header></div>
+  <div class="body"><nav class="rail">${tabs.map(([id, name]) => `<button class="rail-item"${id === tab ? ' aria-current="page"' : ""} title="${name}">${icon()}<span>${name}</span></button>`).join("")}${conn}</nav>
+  <main class="content">${warn}<div class="page">${content}</div></main></div></div>`;
+}
+
+/* ---------- 各页 ---------- */
+function myStatus() {
+  // 未登录：没有「暂停分享」开关、没有「x 秒后变为」倒计时，状态直接显示当前判定。
+  return `<section class="section"><div class="card me tv-work"><div class="me-head"><span class="avatar tv-work"><span aria-hidden="true">${L("我", "M")}</span></span><div class="row-main"><div class="row-title"><span class="row-name">${L("我", "Me")}</span><span class="row-meta">${L("已持续 25 分钟", "For 25 min")}</span></div><div class="me-presence"><p class="me-headline tv-work"><span class="status-dot"></span><span>${L("工作中", "Working")}</span></p><div class="presence-detail"><p class="presence-app">Visual Studio Code</p></div></div></div></div>
+  <div class="toolbar"><button class="icon-button" title="${L("纠正分类", "Correct category")}">${icon()}</button><span class="spacer"></span></div></div></section>`;
+}
+function unclassified() {
+  const item = (name, time) => `<div class="card-row"><div class="row-main"><p class="row-title"><span class="row-name">${name}</span></p><p class="sub">${time}</p></div><button>${L("归类", "Categorize")}</button></div>`;
+  return `<section class="section"><div class="section-head"><h2>${L("待归类", "Unclassified")}${hint(L("说明", "Info"))}</h2></div><div class="card flush">${item("XMind", L("今天 42 分钟", "Today 42 min"))}${item("Snipaste", L("今天 7 分钟", "Today 7 min"))}</div></section>`;
+}
+function roomLocal() {
+  return section(L("我的房间", "My rooms"), `<div class="card signin-card"><p class="row-title">${L("登录后可使用房间", "Sign in to use rooms")}</p><p class="sub">${L("同一房间的成员可以实时看到彼此在工作、聊天还是放松。登录后可创建房间，或用邀请码加入。", "Members of a room see whether each other is working, chatting or taking a break, in real time. Sign in to create a room or join one with an invite code.")}</p><button class="primary">${L("登录", "Sign in")}</button></div>`);
+}
+function settingsTop() {
+  const account = `<div class="card account-card"><span class="avatar tv-other"><span aria-hidden="true">${L("我", "M")}</span></span><div class="row-main"><p class="row-title"><span class="row-name">${L("未登录", "Not signed in")}</span></p><p class="sub">${L("仅在本机使用", "On this computer only")}</p></div><button>${L("登录", "Sign in")}</button></div>`;
+  const general = `<div class="card flush">${row(L("开机自启", "Start with Windows"), sw(true))}${row(L("窗口置顶", "Always on top"), sw(false))}${row(L("关闭窗口时", "When closing"), select(L("每次询问", "Ask every time")))}${row(L("外观", "Appearance"), select(L("跟随系统", "Use system setting")))}${row(L("暂离", "Away"), select(L("5 分钟", "5 min")), { hintText: "…" })}${row(L("语言", "Language"), select(L("跟随系统", "Use system setting")))}<button type="button" class="setting-row nav-row"><span class="setting-text"><span class="setting-title"><span>${L("插件", "Plugins")}</span></span><span class="setting-desc nav-desc">${L("已开启 5 个，共 6 个", "5 of 6 on")}</span></span><span class="nav-flag"></span>${icon()}</button></div>`;
+  return section(L("账号", "Account"), account) + section(L("常规", "General"), general);
+}
+function personal({ local = true, pending = false } = {}) {
+  const sync = local ? "" : row(L("同步到账号", "Account sync"), sw(true), { hintText: "…", desc: pending ? L("3 项修改尚未上传，连接服务器后自动上传", "3 changes waiting to upload when connected to the server") : undefined });
+  const folder = row(L("同步文件夹", "Sync folder"), local ? `<button>${L("选择文件夹", "Choose folder")}</button>` : `<button disabled>${L("选择文件夹", "Choose folder")}</button>`, { hintText: "…", desc: local ? undefined : L("同步到账号已开启，需先关闭", "Turn off account sync first") });
+  const transfer = row(L("导入导出", "Transfer"), `<button>${L("导出", "Export")}</button><button>${L("导入", "Import")}</button>`, { hintText: "…" });
+  return section(L("个人数据", "Personal data"), `<div class="card flush">${sync}${folder}${transfer}</div>`);
+}
+function about() {
+  return section(L("关于", "About"), `<div class="card flush">${row(L("版本 1.9.0", "Version 1.9.0"), `<button>${L("检查更新", "Check for updates")}</button>`)}${row(L("接收测试版", "Get beta versions"), sw(false), { hintText: "…" })}${row(L("问题反馈", "Report an issue"), `<button>${L("打开", "Open")}</button>`)}${row(L("日志", "Logs"), `<button>${L("打开", "Open")}</button>`)}</div>`);
+}
+function statsData() {
+  // 未登录：没有「最近 7 天的查看记录」「同步到服务器」两行；说明换成未登录的写法。
+  return `<section class="section"><div class="section-head"><h2>${L("使用时长", "Time used")}</h2></div><div class="card" style="height:300px"></div></section>` +
+    section(L("数据和隐私", "Data and privacy"), `<div class="card flush"><p class="card-note">${L("数据仅保存至本地。", "Data is stored locally only.")}</p>${row(L("导入导出", "Transfer"), `<button>${L("导出", "Export")}</button><button>${L("导入", "Import")}</button>`, { hintText: "…" })}${row(L("同步文件夹", "Sync folder"), `<button>${L("选择文件夹", "Choose folder")}</button>`, { hintText: "…" })}${row(L("清除全部统计", "Clear all stats"), `<button class="subtle danger">${L("清除", "Clear")}</button>`)}</div>`);
+}
+function dialog(title, message, ok, cancel, danger) {
+  return `<div class="backdrop"><form class="dialog" role="dialog" onsubmit="return false"><div class="dialog-body"><h2>${title}</h2><p class="dialog-message">${message}</p></div><div class="dialog-buttons"><button type="button">${cancel}</button><button type="submit" class="${danger ? "primary danger" : "primary"}">${ok}</button></div></form></div>`;
+}
+function homeSignedIn() {
+  return `<section class="section"><div class="card me tv-work"><div class="me-head"><span class="avatar tv-work"><span>A</span></span><div class="row-main"><div class="row-title"><span class="row-name">Alice</span></div><div class="me-presence"><p class="me-headline tv-work"><span class="status-dot"></span><span>${L("工作中", "Working")}</span></p></div></div></div></div></section>`;
+}
+
+function render(s) {
+  if (LOGIN.includes(s)) return login(s);
+  switch (s) {
+    case "home": return shell("status", myStatus() + unclassified());
+    case "room": return shell("room", roomLocal());
+    case "settings": return shell("settings", settingsTop());
+    case "settings-2": return shell("settings", settingsTop() + personal() + about());
+    case "stats": return shell("stats", statsData());
+    case "clear": return shell("stats", statsData()) + dialog(L("清除全部统计", "Clear all stats"), L("将删除本机上未登录时的全部使用统计，且无法恢复。如需保留，请先导出。", "Delete all usage stats recorded on this computer while not signed in? This cannot be undone. Export first if you need a copy."), L("清除", "Clear"), L("取消", "Cancel"), true);
+    case "merge": return shell("status", homeSignedIn(), { local: false }) + dialog(
+      L("并入未登录时的记录", "Merge signed-out records"),
+      L("此电脑上有未登录时的记录：\n· 使用统计：12 天\n· 个人分类：8 条\n· 不记录标题：2 条\n\n并入后，这些记录也会出现在账号「Alice」下，是否上传按此账号的同步设置。未登录时的记录保留，退出登录后仍可查看。\n\n此账号仅询问一次。之后如需并入，可在未登录时导出，登录后导入。",
+        "This computer has records from using DeskPal without signing in:\n· Usage stats: 12 days\n· Categories: 8\n· No-title rules: 2\n\nIf merged, they also appear under the account \"Alice\". Whether they upload follows this account's sync settings. The signed-out records are kept and stay available after you sign out.\n\nYou'll be asked once for this account. To merge later, export them while signed out and import them after signing in."),
+      L("并入", "Merge"), L("不并入", "Don't merge"));
+    case "pending": return shell("settings", personal({ local: false, pending: true }), { local: false, offline: true });
+  }
+  return "";
+}
+</script>
+</body>
+</html>
