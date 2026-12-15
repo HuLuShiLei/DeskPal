@@ -8,8 +8,8 @@
 
 ## 0.1.6
 
-- 登录页可以选择「不登录使用」，不登录也能查看自己的状态和使用统计、设置分类规则，数据只保存在本机。之后在设置页或房间页点「登录」即可登录；第一次登录账号时会询问是否把本机的记录并入这个账号。
-  en: You can now choose "Use without signing in" on the sign-in page to see your own status and usage stats and set category rules without an account. Everything stays on this computer. Click Sign in on the Settings or Rooms page whenever you want to sign in; the first time you do, DeskPal asks whether to add this computer's records to the account.
+- 登录页可以选择「不登录使用」，不登录也能查看自己的状态和使用统计、设置分类规则，数据只保存在本机。之后在设置页或房间页点「登录」即可登录；第一次登录账号时会询问是否把未登录时的记录并入这个账号。
+  en: You can now choose "Use without signing in" on the sign-in page to see your own status and usage stats and set category rules without an account. Everything stays on this computer. Click Sign in on the Settings or Rooms page whenever you want to sign in; the first time you do, DeskPal asks whether to merge your signed-out records into the account.
 
 - 开启「同步到账号」后，连不上服务器时也能修改分类和不记录标题，修改先在本机生效，连上服务器后自动上传。
   en: With Account sync on, you can now change categories and no-title rules while the server can't be reached. Changes take effect on this computer right away and upload automatically once you're connected.
