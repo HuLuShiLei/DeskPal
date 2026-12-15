@@ -186,6 +186,10 @@ export interface PanelState {
     personal: { accountSync: boolean; folder: string | null; folderUnavailable: boolean } | null;
     /** 插件列表（像 mod 列表一样有先后）：当前窗口、网站、暂离、锁屏、媒体各取最上面一个开启的插件提供的。 */
     plugins?: PluginsView | null;
+    /** 当前账号所在的服务器（规范化后的完整地址），只读；悬停显示。 */
+    server: string;
+    /** 同一地址的显示形式：去掉 https://，http:// 和路径前缀保留。 */
+    serverShown: string;
   };
   myRules: MyRuleItem[];
   /** 不记录标题：命中时房间、首页和使用统计都不显示标题。 */
@@ -320,7 +324,15 @@ export type HostMessage =
   | { type: "state"; state: PanelState }
   | { type: "result"; id: number; ok: boolean; error: string | null; data?: unknown }
   | { type: "dialog"; id: number; kind: DialogKind; message: string }
-  | { type: "login"; userName: string; notice?: string | null }
+  | {
+      type: "login";
+      userName: string;
+      notice?: string | null;
+      /** 已保存的服务器地址（完整，带协议），展开输入框时填入；全新安装为空，页面直接显示输入框。 */
+      server: string;
+      /** 收起一行显示的形式：去掉 https://。 */
+      serverShown: string;
+    }
   | CardMessage;
 
 export type Command =
@@ -390,12 +402,13 @@ export type Command =
   | { type: "plugins.action"; id: string; action: string }
   | { type: "plugins.refresh" }
   | { type: "plugins.openFolder" }
-  | { type: "auth.login"; userName: string; password: string }
+  /** serverUrl：展开了服务器地址输入框时提交框里的值；不带时用已保存的地址。 */
+  | { type: "auth.login"; userName: string; password: string; serverUrl?: string }
   | { type: "signupInvites.list" }
   | { type: "signupInvites.create" }
   | { type: "signupInvites.copy"; code: string }
   | { type: "signupInvites.revoke"; code: string }
-  | { type: "auth.register"; userName: string; password: string; displayName: string; signupCode: string }
+  | { type: "auth.register"; userName: string; password: string; displayName: string; signupCode: string; serverUrl?: string }
   | { type: "auth.logout" };
 
 /** 注册邀请码列表的一行。text 是宿主按语言生成的「生成时间」或「谁在什么时候用它注册」。 */

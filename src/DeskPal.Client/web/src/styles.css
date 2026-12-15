@@ -468,6 +468,8 @@ button.hint-button:active:not(:disabled) { background: var(--pressed); color: va
 .setting-desc .sub { display: block; }
 .setting-desc .setting-action { margin-top: 6px; font-size: 13px; color: var(--text); }
 .setting-desc .folder-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 设置页：服务器地址和 .folder-path 一样单行省略 */
+.setting-desc .server-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setting-control { flex: none; display: flex; align-items: center; gap: 6px; }
 .setting-control select { min-width: 136px; }
 
@@ -574,6 +576,31 @@ button.hint-button:active:not(:disabled) { background: var(--pressed); color: va
 .login-brand h1 { font-size: 22px; font-weight: 600; margin-top: 4px; }
 .login label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .login label input { color: var(--text); font-size: 13px; }
+/* 登录页：收起时的服务器一行，位置在「登录 / 注册」切换下面、用户名上面 */
+.login-server { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; font-size: 12px; color: var(--muted); }
+.login-server-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.login-server button { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+/* 登录页：服务器地址输入框（没有已保存地址时直接显示；有时单击「更改」后原地出现） */
+.login-field { display: grid; gap: 4px; }
+.login-field label { font-size: 12px; color: var(--muted); }
+/* 登录页：协议下拉 + 主机输入框，共用一个边框。聚焦任一段时整体底边变为主色（和普通输入框一致，不改变高度） */
+.address-input {
+  display: flex; align-items: stretch; min-height: 30px; overflow: hidden;
+  border-radius: var(--radius); border: 1px solid var(--line); border-bottom-color: var(--line-strong);
+  background: var(--surface-strong);
+}
+.address-input:focus-within { border-bottom-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent); }
+.address-input select, .address-input input:not([type=checkbox]):not([type=radio]) {
+  min-height: 28px; border: none; border-radius: 0; background: transparent; color: var(--text); font-size: 13px;
+}
+.address-input select { flex: none; padding: 4px 4px 4px 10px; border-right: 1px solid var(--line); }
+.address-input select:hover { background: var(--hover); }
+.address-input select:focus-visible { outline: none; background: var(--hover); }
+.address-input input:not([type=checkbox]):not([type=radio]) { flex: 1; padding: 4px 10px 4px 8px; }
+.address-input input:not([type=checkbox]):not([type=radio]):focus { border-bottom: none; padding-bottom: 4px; }
+/* 全局焦点框画在整个外框上：画在主机输入框上会被 overflow: hidden 裁掉，只剩竖线 */
+.address-input input:focus-visible { outline: none; }
+.address-input:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
 .segmented { display: flex; padding: 3px; gap: 3px; border-radius: var(--radius-lg); background: var(--hover); }
 .segmented button { flex: 1; border: none; background: transparent; min-height: 28px; color: var(--muted); }
 .segmented button[aria-selected=true] { background: var(--surface-strong); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }

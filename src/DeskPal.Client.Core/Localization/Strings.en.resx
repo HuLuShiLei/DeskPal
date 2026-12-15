@@ -492,6 +492,21 @@
   <data name="Login_SessionExpired" xml:space="preserve">
     <value>Your session has expired. Please sign in again.</value>
   </data>
+  <data name="Login_ServerRequired" xml:space="preserve">
+    <value>Enter a server address.</value>
+  </data>
+  <data name="Login_ServerInvalid" xml:space="preserve">
+    <value>The server address isn't valid. Only http:// and https:// addresses are supported.</value>
+  </data>
+  <data name="Login_ServerUnreachable" xml:space="preserve">
+    <value>Can't reach this server. Check the address and your network, then try again.</value>
+  </data>
+  <data name="Login_ServerNotDeskPal" xml:space="preserve">
+    <value>This address isn't a DeskPal server. Check the address.</value>
+  </data>
+  <data name="Login_ServerRedirected" xml:space="preserve">
+    <value>This server redirects to a different address. Check the protocol (http:// or https://) and the server address.</value>
+  </data>
   <data name="Login_DisplayNameRequired" xml:space="preserve">
     <value>Enter a display name to create an account</value>
   </data>
@@ -581,7 +596,7 @@ Restart DeskPal after installing it.</value>
     <value>Invalid close option</value>
   </data>
   <data name="Error_Theme" xml:space="preserve">
-    <value>Invalid theme</value>
+    <value>Invalid appearance option</value>
   </data>
   <data name="Error_Language" xml:space="preserve">
     <value>Invalid language</value>

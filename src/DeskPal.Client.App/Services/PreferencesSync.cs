@@ -61,7 +61,7 @@ public static class PreferencesSync
             settings.PersonalSync = false;
             store.Save(settings);
         }
-        catch (ApiException ex) when (ex.Status == 0 || ex.Status >= 500)
+        catch (ApiException ex) when (ex.Status == ApiException.Unreachable || ex.Status >= 500)
         {
             settings.PreferencesUnsynced = true;
             store.Save(settings);

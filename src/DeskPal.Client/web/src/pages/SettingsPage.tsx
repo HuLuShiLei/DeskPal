@@ -131,6 +131,15 @@ export function SettingsPage({ state }: { state: PanelState }) {
           </button>
         </div>
         <div class="card flush">
+          <SettingRow
+            title={t("settings.server")}
+            hint={t("settings.serverHint")}
+            description={
+              <span class="sub server-address selectable" title={s.server}>
+                {s.serverShown}
+              </span>
+            }
+          />
           <SettingRow title={t("settings.password")}>
             <button onClick={changePassword}>{t("settings.passwordChange")}</button>
           </SettingRow>

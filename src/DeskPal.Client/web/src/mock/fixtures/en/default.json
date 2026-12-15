@@ -336,7 +336,9 @@
       ],
       "unprovided": [],
       "folder": "C:\\Users\\alice\\AppData\\Roaming\\DeskPal\\plugins"
-    }
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
   },
   "myRules": [
     {

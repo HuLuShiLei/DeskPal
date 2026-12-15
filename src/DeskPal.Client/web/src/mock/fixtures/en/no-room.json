@@ -155,7 +155,9 @@
       ],
       "unprovided": [],
       "folder": "/home/alice/.config/DeskPal/plugins"
-    }
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
   },
   "myRules": [
     {
