@@ -41,8 +41,8 @@ SQLite 数据库在 Docker 卷 `deskpal-data` 里（容器内 `/data/deskpal.db`
 - `Rules__ReviewMinUsers`：至少几个账号改过分类或上报过，才列进 PR 说明和 issue 由人判断，默认 1。这些列表会出现在 GitHub 上，仓库公开时可以调到 2 以上，避免看出某一个人用了什么应用。
 - `Rules__MinAccountAgeDays`：注册满几天的账号才计票，默认 3。
 - `Rules__MaintainerToken`：`GET /api/rules/candidates` 的口令（请求头 `X-DeskPal-Maintainer`）。由 Stack 变量 `DESKPAL_MAINTAINER_TOKEN` 传入，为空时该接口返回 404。
-- `Auth__AdminUserNames__0`：管理员的用户名，可以在客户端设置页生成和作废注册邀请码。由 Stack 变量 `DESKPAL_ADMIN_USER` 传入，多个用逗号分隔（例如 `alice,bob`），前后空格忽略，不区分大小写。
-- `Auth__RequireSignupInvite`：为 `true` 时注册必须填写注册邀请码，已有账号登录不受影响。由 Stack 变量 `DESKPAL_REQUIRE_SIGNUP_INVITE` 传入，默认 `false`。**先发布新版本、设好管理员、确认能在设置页生成注册邀请码，再打开这个开关**，否则新用户在你生成码之前无法注册。旧版本客户端没有注册邀请码输入框，开关打开后用旧版本注册会失败，登录不受影响。
+- `Auth__AdminUserNames__0`：管理员的用户名，在打开 `Auth__RequireSignupInvite` 时，客户端左侧导航多一页「邀请码」，可以生成、复制、作废注册邀请码，按未使用、已使用查看。由 Stack 变量 `DESKPAL_ADMIN_USER` 传入，多个用逗号分隔（例如 `alice,bob`），前后空格忽略，不区分大小写。
+- `Auth__RequireSignupInvite`：为 `true` 时注册必须填写注册邀请码，已有账号登录不受影响。由 Stack 变量 `DESKPAL_REQUIRE_SIGNUP_INVITE` 传入，默认 `false`。为 `false` 时注册页没有注册邀请码输入框，管理员也看不到「邀请码」页，管理接口返回 404。改了开关后，注册页下次打开登录页时按新状态显示；管理员的「邀请码」页在客户端下次启动或登录后出现或消失（这之前打开该页会提示已不再要求）。**先设好管理员、打开开关，再立即生成注册邀请码发给新人**：开关打开后、你生成码之前新用户无法注册。
 - `StatsSync__AllowedUserNames`：可以使用「同步到服务器」的用户名，多个用逗号分隔（例如 `alice,bob`），不区分大小写。由 Stack 变量 `DESKPAL_STATS_SYNC_USERS` 传入，默认为空，即所有账号都看不到这个功能，「同步文件夹」不受影响。**Server 每次启动时会关闭名单外账号的同步，并删除这些账号在服务器上的副本**，本机数据保留。改名单后要重新部署 Stack 才生效。
 
 ## 4. 自动更新

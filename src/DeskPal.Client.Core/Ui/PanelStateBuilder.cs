@@ -62,6 +62,9 @@ public sealed record PanelInput
 
     /// <summary>This computer's client, one of <see cref="ClientKinds"/>.</summary>
     public string? Client { get; init; }
+
+    /// <summary>The server requires signup invites (copy from the last sign-in or start).</summary>
+    public bool SignupInvitesEnabled { get; init; }
 }
 
 public static class PanelStateBuilder
@@ -115,7 +118,8 @@ public static class PanelStateBuilder
             input.WhatsNew,
             input.ShowUsage ? Usage(input) : null,
             UiLanguage.Current,
-            input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList());
+            input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList(),
+            input.Settings.IsAdmin && input.SignupInvitesEnabled);
     }
 
     private static string NoTitleLabel(NoTitleRule rule) => UiLanguage.Format(rule.Kind switch

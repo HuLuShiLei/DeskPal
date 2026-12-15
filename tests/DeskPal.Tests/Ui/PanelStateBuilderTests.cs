@@ -34,6 +34,19 @@ public class PanelStateBuilderTests
         Assert.Null(state.EmptyHint);
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void Signup_invites_page_needs_an_admin_on_a_server_that_requires_them(bool admin, bool enabled, bool shown)
+    {
+        var input = PanelSamples.Default() with { SignupInvitesEnabled = enabled };
+        input = input with { Settings = input.Settings with { IsAdmin = admin } };
+
+        Assert.Equal(shown, PanelStateBuilder.Build(input).SignupInvites);
+    }
+
     [Fact]
     public void Sharing_member_loses_the_stats_button_when_offline()
     {

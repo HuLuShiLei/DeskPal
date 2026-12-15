@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using DeskPal.Client.Core.Localization;
 using DeskPal.Client.Services;
+using DeskPal.Client.Ui;
 
 namespace DeskPal.Tests.Ui;
 
@@ -103,6 +104,69 @@ public sealed class LoginServerTests
         await serve;
         Assert.Equal(ServerProbe.Redirected, probe);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Server_info_tells_the_register_form_whether_to_ask_for_an_invite(bool required)
+    {
+        var (settings, handler) = Setup(_ => Json($$"""{"product":"DeskPal","requireSignupInvite":{{(required ? "true" : "false")}}}"""));
+        var command = Command("""{"type":"server.info","serverUrl":"https://other.example"}""");
+
+        var result = await ClientStartup.SubmitLoginAsync(settings, new SettingsStore(), new ApiClient(settings, handler), command);
+
+        Assert.True(result.Ok);
+        Assert.Equal(required, RequireSignupInvite(result));
+        Assert.False(ClientStartup.SignsIn(command, result));
+        Assert.Equal("https://other.example/api/server-info", Assert.Single(handler.Requests).ToString());
+        Assert.Equal(Saved, settings.ServerUrl);
+    }
+
+    [Fact]
+    public async Task Server_info_fails_quietly_when_the_address_does_not_answer()
+    {
+        var (settings, handler) = Setup(Respond);
+
+        var result = await ClientStartup.SubmitLoginAsync(settings, new SettingsStore(), new ApiClient(settings, handler), Command("""{"type":"server.info","serverUrl":"https://notfound.example"}"""));
+
+        Assert.False(result.Ok);
+        Assert.Null(result.Data);
+    }
+
+    [Fact]
+    public async Task Register_without_an_invite_on_a_server_that_requires_one_is_not_sent()
+    {
+        var (settings, handler) = Setup(_ => Json("""{"product":"DeskPal","requireSignupInvite":true}"""));
+        var command = Command("""{"type":"auth.register","userName":"carol","password":"password123","displayName":"Carol","signupCode":"  "}""");
+
+        var result = await ClientStartup.SubmitLoginAsync(settings, new SettingsStore(), new ApiClient(settings, handler), command);
+
+        Assert.False(result.Ok);
+        Assert.Equal(Strings.ApiError_auth_signupCodeRequired, result.Error);
+        Assert.True(RequireSignupInvite(result));
+        Assert.Equal(Saved + "/api/server-info", Assert.Single(handler.Requests).ToString());
+    }
+
+    [Fact]
+    public async Task Register_failure_still_reports_whether_an_invite_is_required()
+    {
+        var (settings, handler) = Setup(uri => uri.AbsolutePath == "/api/server-info"
+            ? Json("""{"product":"DeskPal","requireSignupInvite":false}""")
+            : new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent("""{"code":"auth.userNameTaken"}""", Encoding.UTF8, "application/json") });
+        var command = Command("""{"type":"auth.register","userName":"carol","password":"password123","displayName":"Carol","signupCode":""}""");
+
+        var result = await ClientStartup.SubmitLoginAsync(settings, new SettingsStore(), new ApiClient(settings, handler), command);
+
+        Assert.False(result.Ok);
+        Assert.Equal(Strings.ApiError_auth_userNameTaken, result.Error);
+        Assert.False(RequireSignupInvite(result));
+        Assert.Equal(["/api/server-info", "/api/auth/register"], handler.Requests.Select(u => u.AbsolutePath));
+    }
+
+    private static WebCommand Command(string json) => WebCommand.Parse(json)!;
+
+    private static bool RequireSignupInvite(CommandResult result) =>
+        System.Text.Json.JsonSerializer.SerializeToElement(result.Data).GetProperty("requireSignupInvite").GetBoolean();
 
     private static int FreePort()
     {

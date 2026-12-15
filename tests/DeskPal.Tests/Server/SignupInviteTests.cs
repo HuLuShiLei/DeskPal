@@ -97,6 +97,80 @@ public sealed class SignupInviteTests : IClassFixture<SignupInviteTests.ServerFa
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
     }
 
+    [Fact]
+    public async Task Switch_off_hides_the_admin_endpoints_and_tells_the_client()
+    {
+        var (http, admin) = await SetUpAsync();
+        Assert.True(admin.SignupInvitesEnabled);
+        Assert.True((await SendAsync<AuthResponse>(http, HttpMethod.Get, "/api/me", null, admin.Token)).SignupInvitesEnabled);
+
+        var off = OpenRegistration().CreateClient();
+        var login = await SendAsync<AuthResponse>(off, HttpMethod.Post, "/api/auth/login", new LoginRequest(AdminName, "password123"), null);
+        Assert.True(login.IsAdmin);
+        Assert.False(login.SignupInvitesEnabled);
+        var me = await SendAsync<AuthResponse>(off, HttpMethod.Get, "/api/me", null, login.Token);
+        Assert.True(me.IsAdmin);
+        Assert.False(me.SignupInvitesEnabled);
+
+        var member = await SendAsync<AuthResponse>(off, HttpMethod.Post, "/api/auth/register", Register("offmember", null), null);
+        Assert.False(member.SignupInvitesEnabled);
+        foreach (var token in new[] { login.Token, member.Token })
+        {
+            foreach (var (method, path, body) in new (HttpMethod, string, object?)[]
+            {
+                (HttpMethod.Get, "/api/admin/signup-invites", null),
+                (HttpMethod.Post, "/api/admin/signup-invites", new { }),
+                (HttpMethod.Delete, "/api/admin/signup-invites/ABCDEFGH", null),
+            })
+            {
+                using var response = await RawAsync(off, method, path, body, token);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
+        }
+
+        // Back on: the same member is refused as a non-admin.
+        await AssertErrorAsync(HttpStatusCode.Forbidden, ApiErrorCodes.NotAdmin, http, HttpMethod.Get, "/api/admin/signup-invites", null, member.Token);
+        await AssertErrorAsync(HttpStatusCode.Forbidden, ApiErrorCodes.NotAdmin, http, HttpMethod.Delete, "/api/admin/signup-invites/ABCDEFGH", null, member.Token);
+    }
+
+    [Fact]
+    public async Task List_filters_by_status_newest_created_first()
+    {
+        var (http, admin) = await SetUpAsync();
+        var first = await SendAsync<SignupInviteDto>(http, HttpMethod.Post, "/api/admin/signup-invites", new { }, admin.Token);
+        var second = await SendAsync<SignupInviteDto>(http, HttpMethod.Post, "/api/admin/signup-invites", new { }, admin.Token);
+        var third = await SendAsync<SignupInviteDto>(http, HttpMethod.Post, "/api/admin/signup-invites", new { }, admin.Token);
+        var revoked = await SendAsync<SignupInviteDto>(http, HttpMethod.Post, "/api/admin/signup-invites", new { }, admin.Token);
+        using (var response = await RawAsync(http, HttpMethod.Delete, $"/api/admin/signup-invites/{revoked.Code}", null, admin.Token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
+
+        // Used in the opposite order to creation: the used list still follows creation time.
+        await SendAsync<AuthResponse>(http, HttpMethod.Post, "/api/auth/register", Register("filter3", third.Code), null);
+        await SendAsync<AuthResponse>(http, HttpMethod.Post, "/api/auth/register", Register("filter1", first.Code), null);
+
+        var unused = await SendAsync<List<SignupInviteDto>>(http, HttpMethod.Get, "/api/admin/signup-invites?status=unused", null, admin.Token);
+        var used = await SendAsync<List<SignupInviteDto>>(http, HttpMethod.Get, "/api/admin/signup-invites?status=used", null, admin.Token);
+        var all = await SendAsync<List<SignupInviteDto>>(http, HttpMethod.Get, "/api/admin/signup-invites", null, admin.Token);
+
+        Assert.All(unused, i => Assert.Null(i.UsedAt));
+        Assert.All(used, i => Assert.NotNull(i.UsedAt));
+        Assert.Contains(unused, i => i.Code == second.Code);
+        Assert.DoesNotContain(unused, i => i.Code == first.Code || i.Code == third.Code || i.Code == revoked.Code);
+        Assert.DoesNotContain(used, i => i.Code == second.Code || i.Code == revoked.Code);
+        Assert.Equal([third.Code, first.Code], used.Select(i => i.Code).Where(c => c == first.Code || c == third.Code));
+        foreach (var list in new[] { unused, used, all })
+        {
+            Assert.Equal(list.OrderByDescending(i => i.CreatedAt).Select(i => i.Code), list.Select(i => i.Code));
+        }
+
+        Assert.DoesNotContain(all, i => i.Code == revoked.Code);
+        Assert.Subset(all.Select(i => i.Code).ToHashSet(), new[] { first.Code, second.Code, third.Code }.ToHashSet());
+        using var bad = await RawAsync(http, HttpMethod.Get, "/api/admin/signup-invites?status=revoked", null, admin.Token);
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
     /// <summary>The admin registers while invites are not required yet, as on the production server before the switch is turned on.</summary>
     private async Task<(HttpClient Http, AuthResponse Admin)> SetUpAsync()
     {

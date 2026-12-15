@@ -44,10 +44,10 @@ public sealed class LoginController(Gtk.Application application, AppSettings set
         var result = await ClientStartup.SubmitLoginAsync(settings, store, api, command);
         if (command.Id is { } id)
         {
-            web.Post(new { type = "result", id, ok = result.Ok, error = result.Error });
+            web.Post(new { type = "result", id, ok = result.Ok, error = result.Error, data = result.Data });
         }
 
-        if (result.Ok)
+        if (ClientStartup.SignsIn(command, result))
         {
             Finish(true);
         }

@@ -163,7 +163,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 窗口 | 文件 | 内容 |
 |---|---|---|
-| 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、外观、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
+| 面板 | `Ui/PanelWindow.cs`、`Ui/PanelBridge.cs` | 标题栏中间是房间切换菜单。左侧导航五页，管理员在服务器要求注册邀请码时（`PanelState.SignupInvites`）在规则和设置之间多一页「邀请码」：首页（我的状态、房间成员、待归类；公开了使用统计且当前在线的成员行右侧有统计按钮，离线后按钮和状态一起消失）、统计（自己和房间成员的使用统计，以及查看记录、导入导出、同步到服务器（只对名单内账号显示）、同步文件夹、清除）、房间（列表、创建和加入、改名、邀请码、屏蔽成员、转让、退出、解散、隐私设置、公开使用统计）、规则（导航图标是漏斗；顶部切换「分类」和「不记录标题」：分类可按应用、网站、类别搜索，修改和删除；不记录标题可添加和删除）、设置（账号和退出登录、开机自启、窗口置顶、关闭窗口时、外观、个人数据（同步到账号、同步文件夹、导入导出）、分享使用数据、测试版、检查更新、问题与建议）、邀请码（页面标题「注册邀请码」：按未使用、已使用筛选，生成、复制、作废；列表不在 `PanelState` 里，由 `signupInvites.list` 按 `status` 取，管理接口返回 404 时整页换成「已不再要求」的提示）。默认 420×680，可以拖动边框调整，最小 400×480，不能最大化；内容最宽 640px 居中。第一次打开时停靠在屏幕右下角。关闭按钮默认弹出选择：最小化、最小化到系统托盘，或直接退出，可勾选不再提示；设置里可以改成每次询问、最小化、最小化到系统托盘或直接退出。托盘菜单只有「打开 DeskPal」和「退出」 |
 | 登录 | `Ui/LoginWindow.cs` | 登录和注册，可以填写服务器地址。在 Room、Hub 等服务启动之前显示，所以是单独的窗口 |
 | 置顶小卡片 | `Ui/MemberCards.cs`、`Ui/MemberCardWindow.cs`、`PinnedMembers`（Client.Core） | 状态页成员行的大头针把该成员置顶到桌面，每人一张 280×84 的卡片（`index.html?page=card`），人数不限。卡片总在最前，不显示在任务栏，不抢焦点；从屏幕右上角往下排，整张可以拖动，双击打开面板，点 × 取消置顶。内容是头像、名字、已持续多久、状态标签，应用名和详情合成一行（C# 算好放在 `card` 消息里）。置顶只存在内存里，属于置顶时所在的房间：切换房间、选「无房间」、该成员退出、被踢出或被我屏蔽时移除，再进入也不恢复，重启后也没有 |
 
@@ -198,10 +198,11 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 - 只在登录页改，没有内置默认值：全新安装时登录页地址为空、必填；老版本升级保留 `settings.json` 里的 `serverUrl`，已登录的直接进面板。已登录时设置页「账号」只读显示，换服务器要先退出登录。只记一个地址，不做历史列表。
 - 规范化（`ServerAddress.Normalize`，Client.Core）：去掉首尾空格和末尾 `/`；没写协议补 `https://`；只接受 `http`、`https`，允许端口和路径前缀，不接受用户名密码、查询串和 `#`。显示形式（`ServerAddress.Shown`）去掉 `https://`，`http://` 和路径前缀保留，由 C# 算好传给页面（登录页的 `login` 消息、`SettingsView.Server`/`ServerShown`）。
-- 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」；3xx 报「此服务器要求改用其他地址」，探测不跟随重定向（跟随的话会存下原地址，之后登录的 POST 遇到 301、302 会被改成 GET）。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。
+- 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」；3xx 报「此服务器要求改用其他地址」，探测不跟随重定向（跟随的话会存下原地址，之后登录的 POST 遇到 301、302 会被改成 GET）。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。探测结果里的 `requireSignupInvite` 随命令结果（`data`）返回给页面；注册时服务器要求注册邀请码而没填（或只有空格），不发注册请求，直接返回 `auth.signupCodeRequired` 的文案。
+- 注册页的「注册邀请码」输入框只在最近一次取到的 `requireSignupInvite` 为 true 时显示，没取到或取失败不显示。页面发 `server.info`（`serverUrl` 不传时用已保存的地址，不保存）：打开登录页且有已保存地址时、地址框改过后失去焦点时各取一次，只采用最后一次的结果；登录、注册的结果也会更新它。登录窗口只在登录或注册成功（`ClientStartup.SignsIn`）时关闭。
 - 不同服务器的账号数据天然分开：使用统计、个人数据都按 Server 发的 `UserId` 存放。退出登录会重启客户端，Hub 和接口都用新地址。
 
-在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页（默认没有已保存地址；`&server=saved|http|long` 换成已保存的 https 地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、含 `ftp://`、含 `unreachable`、含 `notdeskpal`、含 `redirect` 分别返回对应报错），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
+在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?signup=empty|limit|slow|error|off|notAdmin` 让注册邀请码页为空、满 100 条、列表晚 1.5 秒返回、加载失败、服务器已关闭、已不是管理员（作废 `P4W8N2KD` 模拟作废时刚被用掉），`?fail` 让所有命令失败，`?page=login` 打开登录页（默认没有已保存地址；`&server=saved|http|long` 换成已保存的 https 地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、含 `ftp://`、含 `unreachable`、含 `notdeskpal`、含 `redirect` 分别返回对应报错；`&invite=required` 或地址里含 `invite` 时服务器要求注册邀请码），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
 
 ## 使用统计
 
@@ -255,10 +256,10 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/auth/register` | 注册，返回 `AuthResponse`（含 token，有效期 30 天）。`Auth:RequireSignupInvite` 为 true 时必须带 `signupCode`：没填返回 400 `auth.signupCodeRequired`；不存在、已使用、已作废都返回 400 `auth.signupCodeInvalid`，不区分哪一种。创建账号和占用注册邀请码在同一个事务里，用条件更新占用，同一个码并发注册只有一个成功；用户名已被占用时不消耗注册邀请码。开关关闭时忽略 `signupCode` |
+| POST | `/api/auth/register` | 注册，返回 `AuthResponse`（含 token，有效期 30 天；和登录、`/api/me` 一样带 `IsAdmin` 和 `SignupInvitesEnabled`，后者是当前的 `Auth:RequireSignupInvite`，客户端存进 `settings.json`，两者都为 true 时显示「邀请码」页）。`Auth:RequireSignupInvite` 为 true 时必须带 `signupCode`：没填返回 400 `auth.signupCodeRequired`；不存在、已使用、已作废都返回 400 `auth.signupCodeInvalid`，不区分哪一种。创建账号和占用注册邀请码在同一个事务里，用条件更新占用，同一个码并发注册只有一个成功；用户名已被占用时不消耗注册邀请码。开关关闭时忽略 `signupCode` |
 | POST | `/api/auth/login` | 登录。同一账号同一时间只能在一台电脑上登录：每次登录（和注册）生成新的 `Users.SessionId` 并写进 token（`sid`），之前登录的电脑收到 `auth.sessionReplaced`，2 秒后断开，它的旧 token 之后一律返回 401。部署前发出、不带 `sid` 的 token 在该账号下次登录前仍然有效 |
 | GET | `/api/me` | 当前用户，含 `shareUsage`（空表示还没问过）和 `isAdmin`（用户名在 `Auth:AdminUserNames` 里，逗号分隔，不区分大小写）。登录、注册、改名的返回值同样带 `isAdmin` |
-| GET | `/api/admin/signup-invites` | 管理员查看注册邀请码（`SignupInviteDto`），不含已作废的；未使用的在前，最多 100 条。已使用的带使用者的用户名和显示名称。非管理员返回 403 `auth.notAdmin`，下面两个接口相同 |
+| GET | `/api/admin/signup-invites` | 管理员查看注册邀请码（`SignupInviteDto`），不含已作废的。`status=unused` 只列未使用的，`status=used` 只列已使用的，不传列全部，其他值 400；按生成时间倒序，最多 100 条。已使用的带使用者的用户名和显示名称。`Auth:RequireSignupInvite` 为 false 时返回 404（不分是否管理员）；为 true 时非管理员返回 403 `auth.notAdmin`。下面两个接口相同 |
 | POST | `/api/admin/signup-invites` | 管理员生成一个注册邀请码：8 位，字母表和房间邀请码相同，不过期 |
 | DELETE | `/api/admin/signup-invites/{code}` | 管理员作废一个未使用的注册邀请码，返回 204；已使用的返回 409 `auth.signupCodeUsed`，不存在或已作废返回 404 `auth.signupCodeInvalid` |
 | PUT | `/api/me/displayName` | 修改名称（`UpdateDisplayNameRequest`，去掉首尾空格后 1 到 20 个字符，允许重名）；名称有变化时给该用户所在的每个 Room 广播 `room.memberRenamed`，没有 Room 时只发给自己的连接 |

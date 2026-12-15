@@ -11,6 +11,7 @@ namespace DeskPal.Client.Core.Ui;
 /// Field names are mirrored in web/src/bridge.ts.
 /// </summary>
 /// <param name="Locale">zh-CN or en: the language of the text in this state. The page switches its own text to match.</param>
+/// <param name="SignupInvites">Show the signup invites page: an admin on a server that requires signup invites.</param>
 public sealed record PanelState(
     ConnectionView Connection,
     MeView Me,
@@ -26,7 +27,8 @@ public sealed record PanelState(
     WhatsNewView? WhatsNew = null,
     UsageView? Usage = null,
     string Locale = UiLanguage.Chinese,
-    IReadOnlyList<NoTitleItem>? NoTitleRules = null);
+    IReadOnlyList<NoTitleItem>? NoTitleRules = null,
+    bool SignupInvites = false);
 
 public sealed record ConnectionView(bool Connected, string Text);
 

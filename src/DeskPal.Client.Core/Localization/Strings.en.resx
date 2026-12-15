@@ -623,7 +623,10 @@ Restart DeskPal after installing it.</value>
     <value>You were removed from this room. You can rejoin with a new invite code.</value>
   </data>
   <data name="SignupInvite_Copied" xml:space="preserve">
-    <value>Signup invite code copied. Each code registers one account and does not expire. You can revoke it in Settings until it is used.</value>
+    <value>Copied to the clipboard. Each code registers one account, does not expire, and can be revoked until it is used.</value>
+  </data>
+  <data name="SignupInvite_Disabled" xml:space="preserve">
+    <value>This server no longer requires signup invite codes. This page is hidden after DeskPal restarts.</value>
   </data>
   <data name="SignupInvite_Created" xml:space="preserve">
     <value>Created {0}</value>
@@ -713,13 +716,13 @@ Restart DeskPal after installing it.</value>
     <value>Display name must be 1 to 20 characters</value>
   </data>
   <data name="ApiError_auth_signupCodeRequired" xml:space="preserve">
-    <value>Enter a signup invite code</value>
+    <value>This server requires a signup invite code. Ask an admin for one.</value>
   </data>
   <data name="ApiError_auth_signupCodeInvalid" xml:space="preserve">
-    <value>This signup invite code is invalid or has already been used</value>
+    <value>This signup invite code is invalid or has already been used. Ask an admin for a new one.</value>
   </data>
   <data name="ApiError_auth_signupCodeUsed" xml:space="preserve">
-    <value>This signup invite code has been used and cannot be revoked</value>
+    <value>This signup invite code has already been used and can't be revoked</value>
   </data>
   <data name="ApiError_auth_notAdmin" xml:space="preserve">
     <value>Only admins can manage signup invite codes</value>
