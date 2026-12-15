@@ -11,9 +11,24 @@ public sealed class ApiException(string message, int status, Exception? inner = 
     public int Status { get; } = status;
 }
 
-public sealed class ApiClient(AppSettings settings)
+/// <summary>What <see cref="ApiClient.ProbeAsync"/> found at an address.</summary>
+public enum ServerProbe
 {
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    DeskPal,
+
+    /// <summary>No connection, no answer within the time limit, or a 5xx.</summary>
+    Unreachable,
+
+    /// <summary>Answered, but not as a DeskPal server: a 4xx, not JSON, or another product.</summary>
+    NotDeskPal,
+}
+
+/// <param name="handler">Only tests pass one.</param>
+public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler = null)
+{
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
+
+    private readonly HttpClient _http = new(handler ?? new HttpClientHandler()) { Timeout = TimeSpan.FromSeconds(15) };
 
     /// <summary>A signed-in request was rejected: the account signed in on another computer, or the token expired.</summary>
     public event Action? Unauthorized;
@@ -116,6 +131,39 @@ public sealed class ApiClient(AppSettings settings)
     public Task<StatsSyncDayDto> DownloadStatsDayAsync(DateOnly date) => SendAsync<StatsSyncDayDto>(HttpMethod.Get, $"/api/me/stats-sync/days/{DayPath(date)}");
 
 
+
+    /// <summary>
+    /// Asks <paramref name="serverUrl"/> (already normalized) for <c>/api/server-info</c> before the login page keeps it,
+    /// so a mistyped address or another website is not saved.
+    /// </summary>
+    public async Task<ServerProbe> ProbeAsync(string serverUrl)
+    {
+        using var timeout = new CancellationTokenSource(ProbeTimeout);
+        try
+        {
+            using var response = await _http.GetAsync(serverUrl + ServerInfoDto.Path, timeout.Token);
+            if ((int)response.StatusCode >= 500)
+            {
+                return ServerProbe.Unreachable;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return ServerProbe.NotDeskPal;
+            }
+
+            var info = await response.Content.ReadFromJsonAsync<ServerInfoDto>(DeskPalJson.Options, timeout.Token);
+            return info?.Product == ServerInfoDto.ProductName ? ServerProbe.DeskPal : ServerProbe.NotDeskPal;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return ServerProbe.Unreachable;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException)
+        {
+            return ServerProbe.NotDeskPal;
+        }
+    }
 
     private static string DayPath(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 

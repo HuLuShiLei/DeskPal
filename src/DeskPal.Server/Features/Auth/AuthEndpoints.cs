@@ -19,6 +19,10 @@ public static partial class AuthEndpoints
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
+        // Anonymous: the login page checks an address with it before signing in, and the register page reads the invite switch.
+        app.MapGet(ServerInfoDto.Path, (IOptions<AuthOptions> options) =>
+            Results.Ok(new ServerInfoDto(ServerInfoDto.ProductName, options.Value.RequireSignupInvite)));
+
         var group = app.MapGroup("/api/auth");
 
         group.MapPost("/register", async (RegisterRequest req, DeskPalDbContext db, TokenService tokens, SessionCache sessions, TimeProvider time, IOptions<AuthOptions> options, SignupInviteService invites) =>

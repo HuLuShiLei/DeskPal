@@ -9,7 +9,7 @@ namespace DeskPal.Client.Services;
 
 public sealed class AppSettings
 {
-    public string ServerUrl { get; set; } = "https://deskpal.hafuhafu.cn:36443";
+    public string ServerUrl { get; set; } = DeskPal.Client.Core.Ui.ServerAddress.Default;
     public Guid UserId { get; set; }
     public string? UserName { get; set; }
     public string? DisplayName { get; set; }

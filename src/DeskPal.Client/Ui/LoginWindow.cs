@@ -54,7 +54,7 @@ public sealed class LoginWindow : Window
 
         if (command.Type == "ready")
         {
-            WebUi.Post(_web, new { type = "login", userName = _settings.UserName ?? "", notice = _notice });
+            WebUi.Post(_web, ClientStartup.LoginMessage(_settings, _notice));
             return;
         }
 

@@ -36,7 +36,7 @@ public sealed class LoginController(Gtk.Application application, AppSettings set
 
         if (command.Type == "ready")
         {
-            _web.Post(new { type = "login", userName = settings.UserName ?? "", notice });
+            _web.Post(ClientStartup.LoginMessage(settings, notice));
             return;
         }
 

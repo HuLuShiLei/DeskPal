@@ -1,0 +1,99 @@
+using System.Net;
+using System.Text;
+using DeskPal.Client.Core.Localization;
+using DeskPal.Client.Core.Ui;
+using DeskPal.Client.Services;
+
+namespace DeskPal.Tests.Ui;
+
+/// <summary>The login page checks an address with /api/server-info and keeps it only when a DeskPal server answers.</summary>
+public sealed class LoginServerTests
+{
+    private const string Saved = "http://localhost:5180";
+
+    [Fact]
+    public async Task Keeps_the_address_once_a_DeskPal_server_answers()
+    {
+        var (settings, handler) = Setup(_ => Json("""{"product":"DeskPal","requireSignupInvite":false}"""));
+        var saves = 0;
+
+        var error = await ClientStartup.UseServerAsync(settings, new ApiClient(settings, handler), " deskpal.example.com/ ", () => saves++);
+
+        Assert.Null(error);
+        Assert.Equal("https://deskpal.example.com", settings.ServerUrl);
+        Assert.Equal(1, saves);
+        Assert.Equal("https://deskpal.example.com/api/server-info", Assert.Single(handler.Requests).ToString());
+    }
+
+    [Fact]
+    public async Task Collapsed_row_checks_the_saved_address()
+    {
+        var (settings, handler) = Setup(_ => Json("""{"product":"DeskPal","requireSignupInvite":true}"""));
+        var saves = 0;
+
+        Assert.Null(await ClientStartup.UseServerAsync(settings, new ApiClient(settings, handler), null, () => saves++));
+
+        Assert.Equal(Saved + "/api/server-info", Assert.Single(handler.Requests).ToString());
+        Assert.Equal(0, saves);
+    }
+
+    public static TheoryData<string, string> Failures => new()
+    {
+        { "", nameof(Strings.Login_ServerRequired) },
+        { "  ", nameof(Strings.Login_ServerRequired) },
+        { "ftp://x", nameof(Strings.Login_ServerInvalid) },
+        { "unreachable.example", nameof(Strings.Login_ServerUnreachable) },
+        { "timeout.example", nameof(Strings.Login_ServerUnreachable) },
+        { "error500.example", nameof(Strings.Login_ServerUnreachable) },
+        { "notfound.example", nameof(Strings.Login_ServerNotDeskPal) },
+        { "html.example", nameof(Strings.Login_ServerNotDeskPal) },
+        { "other.example", nameof(Strings.Login_ServerNotDeskPal) },
+        { ServerAddress.Default, nameof(Strings.Api_Unreachable) },
+    };
+
+    [Theory]
+    [MemberData(nameof(Failures))]
+    public async Task A_failed_check_shows_why_and_keeps_the_saved_address(string submitted, string key)
+    {
+        var expected = Strings.ResourceManager.GetString(key, Strings.Culture);
+        var (settings, handler) = Setup(Respond);
+        var saves = 0;
+
+        var error = await ClientStartup.UseServerAsync(settings, new ApiClient(settings, handler), submitted, () => saves++);
+
+        Assert.Equal(expected, error);
+        Assert.Equal(Saved, settings.ServerUrl);
+        Assert.Equal(0, saves);
+        if (key is nameof(Strings.Login_ServerRequired) or nameof(Strings.Login_ServerInvalid))
+        {
+            Assert.Empty(handler.Requests);
+        }
+    }
+
+    private static HttpResponseMessage Respond(Uri uri) => uri.Host switch
+    {
+        "timeout.example" => throw new TaskCanceledException(),
+        "error500.example" => new HttpResponseMessage(HttpStatusCode.InternalServerError),
+        "notfound.example" => new HttpResponseMessage(HttpStatusCode.NotFound),
+        "html.example" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html></html>", Encoding.UTF8, "text/html") },
+        "other.example" => Json("""{"product":"Other","requireSignupInvite":false}"""),
+        _ => throw new HttpRequestException("No such host"),
+    };
+
+    private static HttpResponseMessage Json(string body) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    private static (AppSettings Settings, FakeHandler Handler) Setup(Func<Uri, HttpResponseMessage> respond) =>
+        (new AppSettings { ServerUrl = Saved }, new FakeHandler(respond));
+
+    private sealed class FakeHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+            return Task.FromResult(respond(request.RequestUri!));
+        }
+    }
+}
