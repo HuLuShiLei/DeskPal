@@ -23,6 +23,7 @@ Windows、macOS 和 Linux 状态共享客户端：同一个房间的成员实时
 | 下一步做什么 | `docs/roadmap.md` |
 | 已知限制和技术债 | `docs/known-issues.md` |
 | 插件协议 | `docs/provider-guide.md` |
+| 界面布局、用词、操作约定（设计规范）；各 issue 的设计稿和走查报告 | `docs/design/README.md`、`docs/design/<issue>-<主题>/`、`docs/design/audit/` |
 
 ## 项目结构
 
