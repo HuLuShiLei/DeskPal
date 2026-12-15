@@ -1,10 +1,12 @@
 <!doctype html>
 <!--
-  HL-21 登录页服务器地址、设置页当前服务器的 mockup。
+  HL-21 登录页服务器地址、设置页当前服务器、「外观」改名的 mockup。
   直接引用项目真实样式 styles.css；本文件 <style> 里的是新增样式，开发照抄进 styles.css。
   不带参数打开：所有状态并排（每格 400×640）。
   ?state=<名称> 只显示一个状态，可加 &lang=en、&theme=dark。
-  状态：login | expanded | custom | unreachable | notdeskpal | invalid | register | busy | long | settings | settings-long
+  状态：first | empty | login | expanded | unreachable | notdeskpal | invalid | register | busy | long | settings | settings-long
+  2026-12-15 用户新口径：不提供默认服务器地址；协议改为输入框左侧的下拉。first / empty 是没有已保存地址时；其余登录页状态是有已保存地址时。
+  展开的输入框可以直接试：粘贴或输入 http://… / https://… 会自动拆到下拉里。
 -->
 <html lang="zh-CN">
 <head>
@@ -14,16 +16,30 @@
 <style>
   /* ---- 新增样式（照抄进 styles.css） ---- */
 
-  /* 登录页：收起时的服务器一行，位置在「登录 / 注册」切换下面、用户名上面 */
+  /* 登录页：有已保存地址时收起的服务器一行，位置在「登录 / 注册」切换下面、用户名上面 */
   .login-server { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 12px; color: var(--muted); }
   .login-server-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-  .login-server button, .login-field-head button { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+  .login-server button { min-height: 24px; padding: 2px 8px; font-size: 12px; }
 
-  /* 登录页：展开后的服务器地址输入框（同一位置） */
+  /* 登录页：服务器地址输入框（没有已保存地址时直接显示；有时单击「更改」后原地出现） */
   .login-field { display: grid; gap: 4px; }
-  .login-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
-  .login-field-head label { font-size: 12px; color: var(--muted); }
-  .login-field input { color: var(--text); font-size: 13px; }
+  .login-field label { font-size: 12px; color: var(--muted); }
+
+  /* 登录页：协议下拉 + 主机输入框，共用一个边框。聚焦任一段时整体底边变为主色（和普通输入框一致，不改变高度） */
+  .address-input {
+    display: flex; align-items: stretch; min-height: 30px; overflow: hidden;
+    border-radius: var(--radius); border: 1px solid var(--line); border-bottom-color: var(--line-strong);
+    background: var(--surface-strong);
+  }
+  .address-input:focus-within { border-bottom-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent); }
+  .address-input select, .address-input input:not([type=checkbox]):not([type=radio]) {
+    min-height: 28px; border: none; border-radius: 0; background: transparent; color: var(--text); font-size: 13px;
+  }
+  .address-input select { flex: none; padding: 4px 4px 4px 10px; border-right: 1px solid var(--line); }
+  .address-input select:hover { background: var(--hover); }
+  .address-input select:focus-visible { outline: none; background: var(--hover); }
+  .address-input input:not([type=checkbox]):not([type=radio]) { flex: 1; padding: 4px 10px 4px 8px; }
+  .address-input input:not([type=checkbox]):not([type=radio]):focus { border-bottom: none; padding-bottom: 4px; }
 
   /* 设置页：服务器地址和 .folder-path 一样单行省略 */
   .setting-desc .server-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -45,7 +61,7 @@ const state = p.get("state");
 const en = p.get("lang") === "en";
 if (p.get("theme") === "dark") document.documentElement.classList.add("dark");
 
-const ALL = ["login", "expanded", "custom", "unreachable", "notdeskpal", "invalid", "register", "busy", "long", "settings", "settings-long"];
+const ALL = ["first", "empty", "login", "expanded", "unreachable", "notdeskpal", "invalid", "register", "busy", "long", "settings", "settings-long"];
 if (!state) {
   document.documentElement.classList.add("mk-index");
   const qs = (s, extra) => `?state=${s}${extra}`;
@@ -67,34 +83,34 @@ function render() {
         title: "Sign in to DeskPal", registerTitle: "Create a DeskPal account", tagline: "Live status for your room",
         login: "Sign in", register: "Sign up", userName: "User name", password: "Password", displayName: "Display name",
         signupCode: "Signup invite code", signupCodeHint: "Ask an admin for one", wait: "Please wait…",
-        server: "Server", change: "Change", serverAddress: "Server address", reset: "Use default",
-        serverHint: "Uses https:// unless you enter http://",
-        unreachableDefault: "Cannot reach the server. Check your network and try again.",
+        server: "Server", change: "Change", serverAddress: "Server address", serverPlaceholder: "e.g. deskpal.example.com",
+        required: "Enter a server address.",
+        protocol: "Protocol",
         unreachable: "Can't reach this server. Check the address and your network, then try again.",
         notDeskPal: "This address isn't a DeskPal server. Check the address.",
         invalid: "The server address isn't valid. Only http:// and https:// addresses are supported.",
         account: "Account", admin: "Admin", rename: "Rename", logout: "Sign out",
         settingsServerHint: "Sign out to switch servers on the sign-in page",
         passwordRow: "Password", passwordChange: "Change", deleteAccount: "Delete account", deleteOk: "Delete",
-        general: "General",
+        general: "General", appearance: "Appearance", system: "Use system setting",
       }
     : {
         title: "登录 DeskPal", registerTitle: "注册 DeskPal", tagline: "查看房间成员的实时状态",
         login: "登录", register: "注册", userName: "用户名", password: "密码", displayName: "显示名称",
         signupCode: "注册邀请码", signupCodeHint: "向管理员索取", wait: "请稍候…",
-        server: "服务器", change: "更改", serverAddress: "服务器地址", reset: "恢复默认",
-        serverHint: "未填写 http:// 或 https:// 时按 https:// 连接",
-        unreachableDefault: "无法连接服务器，请检查网络后重试",
+        server: "服务器", change: "更改", serverAddress: "服务器地址", serverPlaceholder: "例如 deskpal.example.com",
+        required: "请输入服务器地址。",
+        protocol: "协议",
         unreachable: "无法连接此服务器。请检查服务器地址和网络后重试。",
         notDeskPal: "此地址不是 DeskPal 服务器。请检查服务器地址。",
         invalid: "服务器地址格式不正确。仅支持 http:// 和 https:// 开头的地址。",
         account: "账号", admin: "管理员", rename: "修改名称", logout: "退出登录",
         settingsServerHint: "退出登录后可在登录页更换服务器",
         passwordRow: "登录密码", passwordChange: "修改", deleteAccount: "注销账号", deleteOk: "注销",
-        general: "常规",
+        general: "常规", appearance: "外观", system: "跟随系统",
       };
 
-  const DEFAULT = "https://deskpal.hafuhafu.cn:36443";
+  const SAVED = "https://deskpal.example.com"; // 示例：已保存的地址（不内置任何默认地址）
   const LONG = "https://deskpal-selfhosted.internal.example-company.com:8443/deskpal";
   // 显示规则：https:// 去掉不显示；http:// 和路径保留
   const display = (url) => url.replace(/^https:\/\//, "");
@@ -103,7 +119,7 @@ function render() {
   const caption = `<div class="caption-buttons"><button class="caption" aria-label="min">–</button><button class="caption close" aria-label="close">×</button></div>`;
 
   if (state.startsWith("settings")) {
-    const url = state === "settings-long" ? LONG : DEFAULT;
+    const url = state === "settings-long" ? LONG : SAVED;
     document.getElementById("app").innerHTML = `
 <div class="window"><div class="chrome"><header class="titlebar"><span class="wordmark">Desk<span class="wordmark-accent">Pal</span></span><div class="titlebar-content"></div>${caption}</header></div>
 <div class="body"><nav class="rail"><button class="rail-item"><span>${en ? "Status" : "首页"}</span></button><button class="rail-item"><span>${en ? "Stats" : "统计"}</span></button><button class="rail-item"><span>${en ? "Rooms" : "房间"}</span></button><button class="rail-item"><span>${en ? "Rules" : "规则"}</span></button><button class="rail-item" aria-current="page"><span>${en ? "Settings" : "设置"}</span></button></nav>
@@ -121,26 +137,35 @@ function render() {
     <div class="setting-row"><div class="setting-text"><div class="setting-title"><span>${T.deleteAccount}</span></div></div><div class="setting-control"><button class="subtle danger">${T.deleteOk}</button></div></div>
   </div>
 </section>
-<section class="section"><div class="section-head"><h2>${T.general}</h2></div><div class="card flush"><div class="setting-row"><div class="setting-text"><div class="setting-title"><span>…</span></div></div></div></div></section>
+<section class="section"><div class="section-head"><h2>${T.general}</h2></div><div class="card flush">
+  <div class="setting-row"><div class="setting-text"><div class="setting-title"><span>${T.appearance}</span></div></div><div class="setting-control"><select><option>${T.system}</option></select></div></div>
+</div></section>
 </div></main></div></div>`;
     return;
   }
 
   const register = state === "register";
-  const expanded = ["expanded", "custom", "unreachable", "notdeskpal", "invalid", "long"].includes(state);
-  let value = DEFAULT;
-  if (state === "custom" || state === "unreachable") value = "192.168.1.20:5180";
+  const expanded = ["first", "empty", "expanded", "unreachable", "notdeskpal", "invalid", "long"].includes(state);
+  let value = SAVED;
+  if (state === "first" || state === "empty") value = "";
+  if (state === "unreachable") value = "http://192.168.1.20:5180";
   if (state === "notdeskpal") value = "https://example.com";
-  if (state === "invalid") value = "ftp://192.168.1.20";
+  if (state === "invalid") value = "https://ftp://192.168.1.20"; // 主机框里填了别的协议：原样提交，由规范化报格式错误
   if (state === "long") value = LONG;
-  const saved = register ? "http://192.168.1.20:5180" : DEFAULT;
-  const error = { unreachable: T.unreachable, notdeskpal: T.notDeskPal, invalid: T.invalid }[state];
+  const saved = register ? "http://192.168.1.20:5180" : SAVED;
+  const error = { empty: T.required, unreachable: T.unreachable, notdeskpal: T.notDeskPal, invalid: T.invalid }[state];
 
+  // 展开时把地址拆成协议和其余部分；没有地址时协议默认 https://
+  const m = /^(https?:\/\/)(.*)$/i.exec(value);
+  const scheme = m ? m[1].toLowerCase() : "https://";
+  const host = m ? m[2] : value;
   const server = expanded
     ? `<div class="login-field">
-         <div class="login-field-head"><label for="server">${T.serverAddress}</label>${value !== DEFAULT ? `<button type="button" class="subtle">${T.reset}</button>` : ""}</div>
-         <input id="server" value="${value}" spellcheck="false" autocomplete="off" />
-         <p class="hint-text">${T.serverHint}</p>
+         <label for="server">${T.serverAddress}</label>
+         <div class="address-input">
+           <select aria-label="${T.protocol}"><option${scheme === "https://" ? " selected" : ""}>https://</option><option${scheme === "http://" ? " selected" : ""}>http://</option></select>
+           <input id="server" value="${host}" placeholder="${T.serverPlaceholder}" spellcheck="false" autocomplete="off" />
+         </div>
        </div>`
     : `<div class="login-server"><span>${T.server}</span><span class="login-server-value" title="${saved}">${display(saved)}</span><button type="button" class="subtle"${state === "busy" ? " disabled" : ""}>${T.change}</button></div>`;
 
@@ -150,12 +175,21 @@ function render() {
   <div class="login-brand"><span class="app-mark large">D</span><h1>DeskPal</h1><p class="hint-text">${T.tagline}</p></div>
   <div class="segmented" role="tablist"><button type="button" role="tab" aria-selected="${!register}">${T.login}</button><button type="button" role="tab" aria-selected="${register}">${T.register}</button></div>
   ${server}
-  <label>${T.userName}<input value="alice" /></label>
-  <label>${T.password}<input type="password" value="${error || state === "busy" ? "secret" : ""}" /></label>
+  <label>${T.userName}<input value="${state === "first" || state === "empty" ? "" : "alice"}" /></label>
+  <label>${T.password}<input type="password" value="${(error && state !== "empty") || state === "busy" ? "secret" : ""}" /></label>
   ${register ? `<label>${T.displayName}<input value="" /></label><label>${T.signupCode}<input placeholder="${T.signupCodeHint}" /></label>` : ""}
   ${error ? `<p class="infobar error" role="alert">${warn}${error}</p>` : ""}
   <button type="submit" class="primary wide"${state === "busy" ? " disabled" : ""}>${state === "busy" ? T.wait : register ? T.register : T.login}</button>
 </form></div>`;
+
+  // 演示：主机框里出现 http:// 或 https:// 开头时（粘贴或输入），去掉前缀并切换下拉
+  const input = document.getElementById("server");
+  input?.addEventListener("input", () => {
+    const hit = /^\s*(https?):\/\//i.exec(input.value);
+    if (!hit) return;
+    input.previousElementSibling.value = hit[1].toLowerCase() + "://";
+    input.value = input.value.slice(hit[0].length);
+  });
 }
 </script>
 </body>
