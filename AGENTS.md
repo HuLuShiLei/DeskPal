@@ -19,6 +19,7 @@ Windows、macOS 和 Linux 状态共享客户端：同一个房间的成员实时
 | 要做的事 | 先读 |
 |---|---|
 | 了解整体设计、协议、数据模型、各平台差异 | `docs/architecture.md` |
+| 界面、文案、操作方式的约定（设计规范）；各 issue 的设计稿 | `docs/design/README.md`；`docs/design/<issue编号>-<主题>/` |
 | 已定的口径、偏离 plan 的地方 | `docs/progress.md` |
 | 下一步做什么 | `docs/roadmap.md` |
 | 已知限制和技术债 | `docs/known-issues.md` |
@@ -65,7 +66,7 @@ dotnet ef migrations add <Name> --project src/DeskPal.Server --output-dir Data/M
 - `DeskPal.slnx` 只有 Shared、Server、Client.Core、Client.App、Windows 客户端和测试，不含 macOS、Linux 客户端。不在 Windows 上编译它要加 `-p:EnableWindowsTargeting=true`。
 - 编译客户端需要 Node 20.19 以上，会自动执行 `npm ci` 和 `npm run build`。没有 Node 时加 `-p:SkipWebBuild=true`，使用已有的 `web/dist`。
 - 开发端口：Server 5180（默认的 5284 被 QQ 占用），前端开发服务器 5190。
-- 客户端默认连接生产 Server `https://deskpal.hafuhafu.cn:36443`，本地联调在客户端 `settings.json` 的 `serverUrl` 改成 `http://localhost:5180`。登录页和设置页不显示、也不能修改 Server 地址，不要加回来。
+- 客户端默认连接生产 Server `https://deskpal.hafuhafu.cn:36443`，本地联调在客户端 `settings.json` 的 `serverUrl` 改成 `http://localhost:5180`。登录页可以填写服务器地址（默认收起成一行，单击「更改」展开），设置页「账号」只读显示当前服务器；地址只在登录页改，换服务器要先退出登录（2026-12-15 用户要求登录页可以输入服务器地址，设置里显示当前服务器（HL-20），界面见 `docs/design/hl-21-server-address/`）。
 - 根目录 `nuget.config` 只保留 nuget.org，不要删：有的机器全局配置里有连不上的公司源，会让还原卡住。
 
 ## 验证
