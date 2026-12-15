@@ -38,6 +38,7 @@ public sealed class PanelBridge
     private readonly PersonalDataService _personal;
     private readonly IClientPlatform _platform;
     private readonly IProviderControl? _provider;
+    private readonly LocalMergeService? _merge;
 
     /// <summary>UTC offset of each member whose stats I looked at, from their last answer.</summary>
     private readonly ConcurrentDictionary<Guid, int> _peerOffsets = new();
@@ -61,8 +62,15 @@ public sealed class PanelBridge
         FolderSyncService folder,
         PersonalDataService personal,
         IClientPlatform platform,
-        IProviderControl? provider = null)
+        IProviderControl? provider = null,
+        LocalMergeService? merge = null)
     {
+        _merge = merge;
+        if (merge is not null)
+        {
+            merge.Changed += RaiseChanged;
+        }
+
         _platform = platform;
         _provider = provider;
         if (provider is not null)
@@ -117,6 +125,9 @@ public sealed class PanelBridge
     /// <summary>由 App 赋值。清除登录状态并重新启动，回到登录页。</summary>
     public Func<Task>? Logout { get; set; }
 
+    /// <summary>由 App 赋值。本机模式下重新启动到登录页（带 <see cref="ClientStartup.SignInArg"/>），登录成功前仍是本机模式。</summary>
+    public Func<Task>? SignIn { get; set; }
+
     public PanelState BuildState() => PanelStateBuilder.Build(new PanelInput
     {
         MyUserId = _rooms.MyUserId,
@@ -158,7 +169,7 @@ public sealed class PanelBridge
             _settings.IsAdmin,
             AccountIdle.Normalize(_settings.IdleMinutes),
             SwitchDelay.Normalize(_settings.SwitchDelaySeconds),
-            new PersonalView(_personal.AccountSync, _personal.Folder, _personal.FolderUnavailable),
+            new PersonalView(_personal.AccountSync, _personal.Folder, _personal.FolderUnavailable, PersonalView.PendingText(_personal.AccountSync, _personalRules.PendingCount)),
             _provider?.View,
             ServerAddress.Normalize(_settings.ServerUrl) ?? _settings.ServerUrl,
             ServerAddress.Shown(_settings.ServerUrl)),
@@ -176,6 +187,9 @@ public sealed class PanelBridge
         FolderPath = _folder.Folder,
         Client = _platform.Name,
         SignupInvitesEnabled = _settings.SignupInvitesEnabled,
+        LocalMode = _settings.LocalMode,
+        LocalMerge = _merge?.Question,
+        LocalMergeCounting = _merge?.Counting ?? false,
     });
 
     /// <summary>Runs on the UI thread.</summary>
@@ -856,6 +870,22 @@ public sealed class PanelBridge
 
                 await _api.DeleteAccountAsync(c.String("password"));
                 await Logout();
+                return CommandResult.Success;
+
+            case "localData.merge" when _merge is not null:
+                return await _merge.MergeAsync() is { } error ? CommandResult.Fail(error) : CommandResult.Success;
+
+            case "localData.skipMerge" when _merge is not null:
+                _merge.Skip();
+                return CommandResult.Success;
+
+            case "auth.signIn":
+                if (SignIn is null || !_settings.LocalMode)
+                {
+                    return CommandResult.Fail(UiLanguage.Format(Strings.Error_Unsupported, c.Type));
+                }
+
+                await SignIn();
                 return CommandResult.Success;
 
             case "auth.logout":

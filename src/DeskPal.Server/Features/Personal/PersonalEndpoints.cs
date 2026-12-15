@@ -49,10 +49,10 @@ public static class PersonalEndpoints
             return result.ToHttp();
         });
 
-        me.MapDelete("/no-title-rules", async (NoTitleKind kind, string pattern, HttpContext ctx, NoTitleRuleService rules, RoomNotifier notifier) =>
+        me.MapDelete("/no-title-rules", async (NoTitleKind kind, string pattern, DateTimeOffset? deletedAt, HttpContext ctx, NoTitleRuleService rules, RoomNotifier notifier) =>
         {
             var userId = ctx.User.GetUserId();
-            var result = await rules.DeleteAsync(userId, kind, pattern);
+            var result = await rules.DeleteAsync(userId, kind, pattern, deletedAt);
             if (!result.IsSuccess)
             {
                 return result.ToHttp();

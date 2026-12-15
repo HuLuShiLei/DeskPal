@@ -13,6 +13,11 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
+  <!-- 打包一份内置规则库：断网第一次启动也能按规则识别常见应用（HL-23）。和缓存、Server 下发的比较版本号，用较新的一份。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\DeskPal.Server\Features\Rules\builtin-rules.json" LogicalName="DeskPal.Client.builtin-rules.json" Link="Services\builtin-rules.json" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>DeskPal.Client</RootNamespace>

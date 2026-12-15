@@ -14,7 +14,13 @@ public sealed class ApiException(string message, int status, Exception? inner = 
     /// <summary><see cref="Status"/> when no server address is saved, so no request was sent. Not the same as <see cref="Unreachable"/>.</summary>
     public const int NoServer = -1;
 
-    /// <summary>The HTTP status, or <see cref="Unreachable"/> / <see cref="NoServer"/>.</summary>
+    /// <summary>
+    /// <see cref="Status"/> of a signed-in request made in local mode (<see cref="AppSettings.LocalMode"/>): nothing is sent.
+    /// The panel hides everything that needs the server, so this only guards against a missed call.
+    /// </summary>
+    public const int LocalMode = -2;
+
+    /// <summary>The HTTP status, or <see cref="Unreachable"/> / <see cref="NoServer"/> / <see cref="LocalMode"/>.</summary>
     public int Status { get; } = status;
 
     /// <summary>The server's <see cref="ApiErrorCodes"/> value; null when the reply had no <see cref="ApiError"/> body.</summary>
@@ -122,15 +128,16 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
 
     public Task<UserRuleDto> UpsertMyRuleAsync(UpsertUserRuleRequest req) => SendAsync<UserRuleDto>(HttpMethod.Put, "/api/me/rules", req);
 
-    public Task DeleteMyRuleAsync(RuleKind kind, string pattern) =>
-        SendAsync<object?>(HttpMethod.Delete, $"/api/me/rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}");
+    /// <param name="deletedAt">For a deletion uploaded later, see <see cref="UpsertUserRuleRequest.UpdatedAt"/>.</param>
+    public Task DeleteMyRuleAsync(RuleKind kind, string pattern, DateTimeOffset? deletedAt = null) =>
+        SendAsync<object?>(HttpMethod.Delete, $"/api/me/rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}{At(deletedAt)}");
 
     public Task<List<NoTitleRuleDto>> GetMyNoTitleRulesAsync() => SendAsync<List<NoTitleRuleDto>>(HttpMethod.Get, "/api/me/no-title-rules");
 
     public Task<NoTitleRuleDto> UpsertMyNoTitleRuleAsync(UpsertNoTitleRuleRequest req) => SendAsync<NoTitleRuleDto>(HttpMethod.Put, "/api/me/no-title-rules", req);
 
-    public Task DeleteMyNoTitleRuleAsync(NoTitleKind kind, string pattern) =>
-        SendAsync<object?>(HttpMethod.Delete, $"/api/me/no-title-rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}");
+    public Task DeleteMyNoTitleRuleAsync(NoTitleKind kind, string pattern, DateTimeOffset? deletedAt = null) =>
+        SendAsync<object?>(HttpMethod.Delete, $"/api/me/no-title-rules?kind={kind}&pattern={Uri.EscapeDataString(pattern)}{At(deletedAt)}");
 
     public Task<PersonalDataDto> EnablePersonalSyncAsync(PersonalDataDto local) => SendAsync<PersonalDataDto>(HttpMethod.Post, "/api/me/personal-sync", local);
 
@@ -194,10 +201,19 @@ public sealed class ApiClient(AppSettings settings, HttpMessageHandler? handler 
         }
     }
 
+    private static string At(DateTimeOffset? deletedAt) =>
+        deletedAt is { } at ? "&deletedAt=" + Uri.EscapeDataString(at.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)) : "";
+
     private static string DayPath(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body = null, bool auth = true)
     {
+        // Signing in or registering from the login page opened in local mode still goes out; they are not signed in.
+        if (auth && settings.LocalMode)
+        {
+            throw new ApiException(Strings.Api_Unreachable, ApiException.LocalMode);
+        }
+
         if (string.IsNullOrWhiteSpace(settings.ServerUrl))
         {
             throw new ApiException(Strings.Login_ServerRequired, ApiException.NoServer);

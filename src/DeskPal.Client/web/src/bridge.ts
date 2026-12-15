@@ -183,7 +183,8 @@ export interface PanelState {
     /** 新状态保持这么多秒不变后才同步给房间成员；0 立即同步。只影响推送，不影响使用统计。 */
     switchDelaySeconds: number;
     /** 个人数据（个人分类、不记录标题、偏好设置）除本机外还保存在哪里。同步到账号和同步文件夹只能开启一种。 */
-    personal: { accountSync: boolean; folder: string | null; folderUnavailable: boolean } | null;
+    /** pending：开启同步到账号时尚未上传的修改（宿主写好的整句，例如「3 项修改尚未上传，连接服务器后自动上传」），没有时为 null。 */
+    personal: { accountSync: boolean; folder: string | null; folderUnavailable: boolean; pending?: string | null } | null;
     /** 插件列表（像 mod 列表一样有先后）：当前窗口、网站、暂离、锁屏、媒体各取最上面一个开启的插件提供的。 */
     plugins?: PluginsView | null;
     /** 当前账号所在的服务器（规范化后的完整地址），只读；悬停显示。 */
@@ -210,6 +211,15 @@ export interface PanelState {
   locale: "zh-CN" | "en";
   /** 左侧导航显示「邀请码」页：管理员，且服务器要求注册邀请码（上次登录或启动时的状态）。 */
   signupInvites: boolean;
+  /**
+   * 未登录（不登录使用，代码里叫本机模式）：不连接服务器。房间页换成登录说明卡片，设置页「账号」换成未登录卡片，
+   * 只属于账号的入口隐藏；connection 不用来显示提示条和状态点。
+   */
+  local: boolean;
+  /** 用过「不登录使用」后第一次登录此账号：并入询问的正文（宿主算好数量和账号名称），页面在其他对话框之前弹一次。其他时候为 null。 */
+  localMerge: string | null;
+  /** 宿主还在统计本机记录、并入询问可能随后出现：页面先不弹其他对话框，等它变为 false。 */
+  localMergeCounting: boolean;
 }
 
 export type Language = "system" | "zh-CN" | "en";
@@ -412,6 +422,13 @@ export type Command =
   | { type: "signupInvites.revoke"; code: string }
   | { type: "auth.register"; userName: string; password: string; displayName: string; signupCode: string; serverUrl?: string }
   | { type: "auth.logout" }
+  /** 登录页「不登录使用」：进入未登录的面板，不校验、不提交表单内容。 */
+  | { type: "auth.useLocal" }
+  /** 未登录时设置页、房间页的「登录」：宿主关闭面板、重新打开登录页，登录成功前仍是未登录。 */
+  | { type: "auth.signIn" }
+  /** 并入询问的回答：并入（失败时 error 为要显示的原因，下次登录再问）；不并入或按 Esc，此账号不再问。 */
+  | { type: "localData.merge" }
+  | { type: "localData.skipMerge" }
   /** 登录页：这个地址（不传则用已保存的）是否要求注册邀请码，data 为 { requireSignupInvite }；不保存地址。 */
   | { type: "server.info"; serverUrl?: string };
 

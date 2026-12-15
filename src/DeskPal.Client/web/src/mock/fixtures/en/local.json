@@ -1,0 +1,283 @@
+{
+  "connection": {
+    "connected": false,
+    "text": "Not connected. Retrying shortly."
+  },
+  "me": {
+    "displayName": "Me",
+    "view": {
+      "headline": "Working",
+      "app": "Visual Studio Code",
+      "detail": "plan.md - DeskPal - Visual Studio C…",
+      "tone": "work"
+    },
+    "source": "Visual Studio Code: matched a default category.",
+    "visible": null,
+    "paused": false,
+    "pending": null,
+    "meta": "For 25 min",
+    "full": "Category: Work\nApp: Visual Studio Code\nTitle: plan.md - DeskPal - Visual Studio Code",
+    "userId": "00000000-0000-0000-0000-00000000a11c",
+    "client": "windows",
+    "seenAs": null
+  },
+  "rooms": [],
+  "selectedRoomId": null,
+  "emptyHint": null,
+  "members": [],
+  "privacy": null,
+  "correction": {
+    "target": "Visual Studio Code",
+    "current": "Work",
+    "options": [
+      {
+        "value": "Work",
+        "name": "Work"
+      },
+      {
+        "value": "Communication",
+        "name": "Chat"
+      },
+      {
+        "value": "Video",
+        "name": "Video"
+      },
+      {
+        "value": "Game",
+        "name": "Games"
+      },
+      {
+        "value": "Browsing",
+        "name": "Web browsing"
+      },
+      {
+        "value": "Other",
+        "name": "Other"
+      }
+    ],
+    "personal": false,
+    "title": "plan.md - DeskPal - Visual Studio Code",
+    "keyword": null
+  },
+  "settings": {
+    "autoStart": true,
+    "topmost": false,
+    "receiveBeta": true,
+    "updateReady": false,
+    "version": "0.1.1-dev.12",
+    "userName": "",
+    "updateActivity": null,
+    "shareUsage": null,
+    "theme": "system",
+    "closeAction": "ask",
+    "language": "system",
+    "isAdmin": false,
+    "idleMinutes": 5,
+    "switchDelaySeconds": 10,
+    "personal": {
+      "accountSync": false,
+      "folder": null,
+      "folderUnavailable": false,
+      "pending": null
+    },
+    "plugins": {
+      "items": [
+        {
+          "id": "user:qq-chat.ps1",
+          "name": "QQ 会话",
+          "version": "0.1",
+          "official": false,
+          "enabled": true,
+          "provides": [
+            "detail"
+          ],
+          "owns": [
+            "detail"
+          ],
+          "state": "running",
+          "notes": [],
+          "actions": [],
+          "apps": [
+            "QQ"
+          ]
+        },
+        {
+          "id": "user:vscode-title.ps1",
+          "name": "VS Code 标题",
+          "version": "0.2",
+          "official": false,
+          "enabled": true,
+          "provides": [
+            "foreground"
+          ],
+          "owns": [
+            "foreground"
+          ],
+          "state": "running",
+          "notes": [],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "user:room-digest.py",
+          "name": "房间摘要",
+          "version": "0.1",
+          "official": false,
+          "enabled": true,
+          "provides": [],
+          "owns": [],
+          "state": "running",
+          "notes": [
+            {
+              "key": "plugin.readsRoom",
+              "text": null,
+              "tone": "info"
+            }
+          ],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "user:spotify.py",
+          "name": "spotify.py",
+          "version": null,
+          "official": false,
+          "enabled": false,
+          "provides": [
+            "foreground",
+            "domain"
+          ],
+          "owns": [],
+          "state": "disabled",
+          "notes": [],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "user:broken.cmd",
+          "name": "broken.cmd",
+          "version": null,
+          "official": false,
+          "enabled": true,
+          "provides": [
+            "media"
+          ],
+          "owns": [],
+          "state": "failed",
+          "notes": [
+            {
+              "key": "plugin.error",
+              "text": "exit code 1",
+              "tone": "warn"
+            }
+          ],
+          "actions": [],
+          "apps": []
+        },
+        {
+          "id": "official:windows",
+          "name": "Windows",
+          "version": null,
+          "official": true,
+          "enabled": true,
+          "provides": [
+            "foreground",
+            "domain",
+            "idle",
+            "lock",
+            "media"
+          ],
+          "owns": [
+            "domain",
+            "idle",
+            "lock",
+            "media"
+          ],
+          "state": "running",
+          "notes": [],
+          "actions": [],
+          "apps": []
+        }
+      ],
+      "unprovided": [],
+      "folder": "C:\\Users\\alice\\AppData\\Roaming\\DeskPal\\plugins"
+    },
+    "server": "https://deskpal.example.com",
+    "serverShown": "deskpal.example.com"
+  },
+  "myRules": [
+    {
+      "kind": "AppTitle",
+      "pattern": "qq/项目组",
+      "name": "QQ",
+      "kindName": "Title contains",
+      "category": "Work",
+      "categoryName": "Work",
+      "shown": "项目组"
+    },
+    {
+      "kind": "Domain",
+      "pattern": "bilibili.com",
+      "name": "哔哩哔哩",
+      "kindName": "Website",
+      "category": "Video",
+      "categoryName": "Video",
+      "shown": "bilibili.com"
+    },
+    {
+      "kind": "Process",
+      "pattern": "wechat",
+      "name": "微信",
+      "kindName": "App",
+      "category": "Work",
+      "categoryName": "Work",
+      "shown": "wechat"
+    }
+  ],
+  "unclassified": [
+    {
+      "kind": "Process",
+      "pattern": "xmind",
+      "name": "XMind",
+      "today": "Today: 42 min"
+    },
+    {
+      "kind": "Process",
+      "pattern": "snipaste",
+      "name": "Snipaste",
+      "today": "Today: 7 min"
+    }
+  ],
+  "whatsNew": null,
+  "usage": {
+    "viewers": [],
+    "sync": null,
+    "folder": {
+      "enabled": false,
+      "path": null,
+      "unavailable": false
+    }
+  },
+  "locale": "en",
+  "noTitleRules": [
+    {
+      "kind": "App",
+      "pattern": "招商银行",
+      "label": "App · 招商银行"
+    },
+    {
+      "kind": "Domain",
+      "pattern": "cmbchina.com",
+      "label": "Site · cmbchina.com"
+    },
+    {
+      "kind": "Title",
+      "pattern": "病历",
+      "label": "Title contains · 病历"
+    }
+  ],
+  "signupInvites": false,
+  "local": true,
+  "localMerge": null,
+  "localMergeCounting": false
+}

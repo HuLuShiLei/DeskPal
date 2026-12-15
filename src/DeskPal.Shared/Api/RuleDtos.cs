@@ -32,7 +32,11 @@ public sealed record BuiltinRulesResponse(int Version, IReadOnlyList<RuleDto>? R
 /// <summary>A personal rule. It belongs to the account and applies in every room and on every computer.</summary>
 public sealed record UserRuleDto(RuleKind Kind, string Pattern, ActivityCategory Category, string? Name, DateTimeOffset UpdatedAt);
 
-public sealed record UpsertUserRuleRequest(RuleKind Kind, string Pattern, ActivityCategory Category, string? Name);
+/// <param name="UpdatedAt">
+/// When the change was made, for a change saved while the server could not be reached and uploaded later: the server
+/// keeps whichever of its rule and this one changed last. null: changed now.
+/// </param>
+public sealed record UpsertUserRuleRequest(RuleKind Kind, string Pattern, ActivityCategory Category, string? Name, DateTimeOffset? UpdatedAt = null);
 
 /// <summary>Whether the user agreed to share usage data for improving the builtin rules.</summary>
 public sealed record SetSharingRequest(bool Enabled);

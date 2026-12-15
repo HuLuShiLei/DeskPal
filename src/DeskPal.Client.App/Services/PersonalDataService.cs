@@ -58,6 +58,7 @@ public sealed class PersonalDataService : BackgroundService
         _settings.PersonalSync = true;
         _settings.PreferencesUnsynced = false;
         _store.Save(_settings);
+        _rules.ForgetPending();
         _rules.Replace(new PersonalData(merged.Rules, merged.NoTitleRules, _rules.Data.Tombstones));
         IdleSync.Apply(_settings, merged.IdleMinutes);
         await PreferencesSync.ApplyAsync(_settings, _store, _api, merged.Preferences);
@@ -72,6 +73,7 @@ public sealed class PersonalDataService : BackgroundService
         await _api.DisablePersonalSyncAsync();
         _settings.PersonalSync = false;
         _store.Save(_settings);
+        _rules.ForgetPending();
         _logger.LogInformation("Personal data sync with the account turned off and the server copy deleted");
         Changed?.Invoke();
     }
@@ -102,6 +104,38 @@ public sealed class PersonalDataService : BackgroundService
         }
 
         return (imported.Rules.Count, imported.NoTitleRules.Count);
+    }
+
+    /// <summary>
+    /// Merges the personal data kept while not signed in into the account's: each rule from whichever side changed it last
+    /// (<see cref="PersonalMerge"/>). The local deletions are left out, so merging only adds or updates and never removes
+    /// one of the account's rules. With account sync on the result goes to the server like an import.
+    /// </summary>
+    public async Task MergeLocalAsync(PersonalData local)
+    {
+        var mine = _rules.Data;
+        var merged = PersonalMerge.Merge(mine, local with { Deleted = [] }, DateTimeOffset.UtcNow);
+        if (!_settings.PersonalSync)
+        {
+            _rules.Replace(merged, edited: true);
+            return;
+        }
+
+        try
+        {
+            var saved = await _api.EnablePersonalSyncAsync(new PersonalDataDto(merged.Rules, merged.NoTitleRules));
+            _rules.Replace(new PersonalData(saved.Rules, saved.NoTitleRules, merged.Tombstones), edited: true);
+        }
+        catch (ApiException ex) when (ex.Status == ApiException.Unreachable || ex.Status >= 500)
+        {
+            // Merging happens here; the rules it changed are uploaded once the server answers, like changes made offline.
+            var before = Entries(mine).ToDictionary(e => e.Key, e => e.Rule);
+            var changed = Entries(merged).Where(e => !before.TryGetValue(e.Key, out var old) || !Equals(old, e.Rule)).Select(e => e.Key);
+            _rules.ReplaceWaiting(merged, changed);
+        }
+
+        static IEnumerable<(string Key, object Rule)> Entries(PersonalData data) =>
+            data.Rules.Select(r => (PersonalData.Key(r), (object)r)).Concat(data.NoTitleRules.Select(r => (PersonalData.Key(r), (object)r)));
     }
 
     public bool CanUseFolder(string folder) => _folder.CanUse(folder);
@@ -147,6 +181,15 @@ public sealed class PersonalDataService : BackgroundService
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             await SyncFolderAsync();
+            try
+            {
+                await _rules.RetryPendingAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Saving the rules or the waiting list failed (e.g. the file is locked); try again next round.
+                _logger.LogWarning("Uploading waiting personal changes failed ({Type})", ex.GetType().Name);
+            }
         }
     }
 

@@ -30,8 +30,12 @@ export function App({ bridge }: { bridge: Bridge }) {
   const [statsTarget, setStatsTarget] = useState<StatsTarget>(null);
   const [closeAction, setCloseAction] = useState<CloseAction>("ask");
   const { host, overlay, dialogOpen } = useHostServices(bridge);
+  const askedMerge = useRef(false);
   const askedSharing = useRef(false);
   const shownWhatsNew = useRef(false);
+  // 启动后的几个对话框一次只弹一个：并入询问 →「帮助改进默认分类」→ 更新内容。前一个关闭后 queueTick 加一，再看下一个。
+  const queueBusy = useRef(false);
+  const [queueTick, setQueueTick] = useState(0);
   const closing = useRef(false);
   const content = useRef<HTMLElement>(null);
 
@@ -116,33 +120,51 @@ export function App({ bridge }: { bridge: Bridge }) {
   }, [state?.settings.closeAction]);
 
   useEffect(() => {
-    const news = state?.whatsNew;
-    if (!news || shownWhatsNew.current) return;
-    shownWhatsNew.current = true;
-    void host
-      .ask({
-        title: news.title,
-        message: news.summary,
-        sections: news.sections.map((s) => ({ title: s.version, items: s.items })),
-        okText: t("common.gotIt"),
-        cancelText: null,
-      })
-      .then(() => host.run({ type: "changelog.seen" }));
-  }, [state]);
-
-  useEffect(() => {
-    if (state && state.settings.shareUsage === null && !askedSharing.current) {
+    if (!state || queueBusy.current) return;
+    // 并入询问排在最前：宿主还在统计本机记录时先不弹别的。
+    if (state.localMergeCounting && !askedMerge.current) return;
+    let next: (() => Promise<unknown>) | null = null;
+    if (state.localMerge && !askedMerge.current) {
+      askedMerge.current = true;
+      const message = state.localMerge;
+      next = async () => {
+        // Esc 等于「不并入」。并入不删除任何东西，不用 danger。
+        const a = await host.ask({ title: t("merge.title"), message, okText: t("merge.ok"), cancelText: t("merge.cancel") });
+        await (a.ok ? host.run({ type: "localData.merge" }, t("merge.done")) : host.run({ type: "localData.skipMerge" }));
+      };
+    } else if (!state.local && state.settings.shareUsage === null && !askedSharing.current) {
+      // 未登录时不问：设置里也没有这一项，登录后照常询问。
       askedSharing.current = true;
-      void askSharing(host);
+      next = () => askSharing(host);
+    } else if (state.whatsNew && !shownWhatsNew.current) {
+      shownWhatsNew.current = true;
+      const news = state.whatsNew;
+      next = () =>
+        host
+          .ask({
+            title: news.title,
+            message: news.summary,
+            sections: news.sections.map((s) => ({ title: s.version, items: s.items })),
+            okText: t("common.gotIt"),
+            cancelText: null,
+          })
+          .then(() => host.run({ type: "changelog.seen" }));
     }
-  }, [state]);
+    if (!next) return;
+    queueBusy.current = true;
+    void next().finally(() => {
+      queueBusy.current = false;
+      setQueueTick((n) => n + 1);
+    });
+  }, [state, queueTick]);
 
   return (
     <HostContext.Provider value={host}>
       <div class="window">
         <div class="chrome" inert={dialogOpen}>
           <TitleBar bridge={bridge} onClose={() => void closePanel()}>
-            {state && <RoomSwitcher state={state} onManage={() => setTab("room")} />}
+            {/* 未登录时没有房间可切换，中间留空。 */}
+            {state && !state.local && <RoomSwitcher state={state} onManage={() => setTab("room")} />}
           </TitleBar>
         </div>
         <div class="body" inert={dialogOpen}>
@@ -163,7 +185,8 @@ export function App({ bridge }: { bridge: Bridge }) {
                 <span>{t(item.name)}</span>
               </button>
             ))}
-            {state && (
+            {/* 未登录不连接服务器，不存在连接状态。 */}
+            {state && !state.local && (
               <span class={state.connection.connected ? "rail-conn ok" : "rail-conn"} title={state.connection.text} role="status" aria-label={state.connection.text} />
             )}
           </nav>
@@ -172,7 +195,7 @@ export function App({ bridge }: { bridge: Bridge }) {
               <p class="loading">{t("common.loading")}</p>
             ) : (
               <>
-                {!state.connection.connected && (
+                {!state.connection.connected && !state.local && (
                   <p class="infobar warning" role="status">
                     <Icon name="warning" />
                     {state.connection.text}

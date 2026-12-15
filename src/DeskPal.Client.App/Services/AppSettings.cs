@@ -9,6 +9,21 @@ namespace DeskPal.Client.Services;
 
 public sealed class AppSettings
 {
+    /// <summary>
+    /// <see cref="UserId"/> while using DeskPal without signing in (local mode; shown as 「未登录」). The usage stats and
+    /// personal data are kept under this id, apart from every account's.
+    /// </summary>
+    public static readonly Guid LocalUserId = new("00000000-0000-0000-0000-0000000010ca");
+
+    /// <summary>
+    /// Using DeskPal without signing in: no server, no rooms; every start opens the panel. Set by 「不登录使用」 on the
+    /// login page, cleared only by signing in successfully. See <see cref="ClientStartup.UseLocal"/>.
+    /// </summary>
+    public bool LocalMode { get; set; }
+
+    /// <summary>Accounts already asked on this computer whether to merge the records kept while not signed in.</summary>
+    public List<Guid> LocalMergeAsked { get; set; } = [];
+
     /// <summary>Empty on a new install: there is no built-in server, the login page asks for one. Kept on upgrade.</summary>
     public string ServerUrl { get; set; } = "";
     public Guid UserId { get; set; }
@@ -120,7 +135,8 @@ public sealed class PluginSetting
     public List<string>? Reads { get; set; }
 }
 
-public sealed class SettingsStore
+/// <param name="path">Only tests pass one; otherwise settings.json in <see cref="Directory"/>.</param>
+public sealed class SettingsStore(string? path = null)
 {
     /// <summary>%APPDATA%\DeskPal on Windows, ~/Library/Application Support/DeskPal on macOS, ~/.config/DeskPal on Linux.</summary>
     public static readonly string Directory = Path.Combine(
@@ -129,7 +145,7 @@ public sealed class SettingsStore
             : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DeskPal");
 
-    private static readonly string FilePath = Path.Combine(Directory, "settings.json");
+    private readonly string _path = path ?? Path.Combine(Directory, "settings.json");
     private static readonly JsonSerializerOptions Options = new(DeskPalJson.Options) { WriteIndented = true };
     private readonly Lock _lock = new();
 
@@ -137,8 +153,8 @@ public sealed class SettingsStore
     {
         lock (_lock)
         {
-            return File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new AppSettings()
+            return File.Exists(_path)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Options) ?? new AppSettings()
                 : new AppSettings();
         }
     }
@@ -147,8 +163,8 @@ public sealed class SettingsStore
     {
         lock (_lock)
         {
-            System.IO.Directory.CreateDirectory(Directory);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+            System.IO.Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path, JsonSerializer.Serialize(settings, Options));
         }
     }
 }

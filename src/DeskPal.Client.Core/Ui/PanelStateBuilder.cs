@@ -65,18 +65,44 @@ public sealed record PanelInput
 
     /// <summary>The server requires signup invites (copy from the last sign-in or start).</summary>
     public bool SignupInvitesEnabled { get; init; }
+
+    /// <summary>Local mode (not signed in): no rooms, no pause, no countdown, no server sync or viewers.</summary>
+    public bool LocalMode { get; init; }
+
+    /// <summary>The merge question for this account (<see cref="PanelState.LocalMerge"/>), or null.</summary>
+    public string? LocalMerge { get; init; }
+
+    /// <summary>Still counting the local records (<see cref="PanelState.LocalMergeCounting"/>).</summary>
+    public bool LocalMergeCounting { get; init; }
 }
 
 public static class PanelStateBuilder
 {
     public static PanelState Build(PanelInput input)
     {
+        if (input.LocalMode)
+        {
+            // Nothing from an account or a room can be here; the services may still hold the last account's copies.
+            input = input with
+            {
+                DisplayName = Strings.Me_LocalName,
+                Rooms = [],
+                SelectedRoom = null,
+                Paused = false,
+                PendingDeadline = null,
+                StatsViews = [],
+                SyncAllowed = false,
+                SignupInvitesEnabled = false,
+            };
+        }
+
         var room = input.SelectedRoom;
         var members = room is null ? [] : Members(input, room);
         int? online = input.Connection == ConnectionStatus.Connected ? 1 + members.Count(m => m.Online) : null;
-        string? emptyHint = room is not null
-            ? members.Count == 0 ? Strings.Panel_NoMembers : null
-            : Strings.Panel_NoRoom;
+        string? emptyHint = input.LocalMode ? null
+            : room is not null
+                ? members.Count == 0 ? Strings.Panel_NoMembers : null
+                : Strings.Panel_NoRoom;
 
         return new PanelState(
             Connection(input.Connection),
@@ -119,7 +145,10 @@ public static class PanelStateBuilder
             input.ShowUsage ? Usage(input) : null,
             UiLanguage.Current,
             input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList(),
-            input.Settings.IsAdmin && input.SignupInvitesEnabled);
+            input.Settings.IsAdmin && input.SignupInvitesEnabled,
+            input.LocalMode,
+            input.LocalMode ? null : input.LocalMerge,
+            !input.LocalMode && input.LocalMergeCounting);
     }
 
     private static string NoTitleLabel(NoTitleRule rule) => UiLanguage.Format(rule.Kind switch
@@ -214,7 +243,7 @@ public static class PanelStateBuilder
 
         var localView = Shown(local);
         var current = input.Committed;
-        var waiting = current is not null && current.Presence.Key != local.Key;
+        var waiting = !input.LocalMode && current is not null && current.Presence.Key != local.Key;
         var shownPresence = waiting ? current!.Presence : local;
         var view = Shown(shownPresence);
         PendingView? pending = waiting && input.PendingDeadline is { } deadline

@@ -31,8 +31,15 @@ public sealed class NoTitleRuleService(DeskPalDbContext db, TimeProvider time, P
             return ServiceResult<NoTitleRuleDto>.Fail(400, ApiErrorCodes.NoTitleInvalid);
         }
 
+        var now = time.GetUtcNow();
+        var at = req.UpdatedAt is { } changed && changed < now ? changed : now;
         var stored = await db.UserNoTitleRules.Where(r => r.UserId == userId).ToListAsync();
         var existing = stored.FirstOrDefault(r => new NoTitleRule(r.Kind, r.Pattern).SameAs(rule));
+        if (existing is not null && req.UpdatedAt is not null && existing.UpdatedAt >= at)
+        {
+            return ServiceResult<NoTitleRuleDto>.Ok(ToDto(existing));
+        }
+
         if (existing is null)
         {
             if (stored.Count >= PersonalLimits.MaxNoTitleRules)
@@ -45,13 +52,14 @@ public sealed class NoTitleRuleService(DeskPalDbContext db, TimeProvider time, P
         }
 
         existing.Pattern = rule.Pattern;
-        existing.UpdatedAt = time.GetUtcNow();
+        existing.UpdatedAt = at;
         await db.SaveChangesAsync();
         return ServiceResult<NoTitleRuleDto>.Ok(ToDto(existing));
     }
 
-    /// <returns>False when there was no such rule.</returns>
-    public async Task<ServiceResult<bool>> DeleteAsync(Guid userId, NoTitleKind kind, string pattern)
+    /// <param name="deletedAt">For a deletion uploaded later: a rule changed after this time is kept. null: delete in any case.</param>
+    /// <returns>False when there was no such rule, or it was kept.</returns>
+    public async Task<ServiceResult<bool>> DeleteAsync(Guid userId, NoTitleKind kind, string pattern, DateTimeOffset? deletedAt = null)
     {
         if (!await personal.IsOnAsync(userId))
         {
@@ -60,7 +68,7 @@ public sealed class NoTitleRuleService(DeskPalDbContext db, TimeProvider time, P
 
         var target = new NoTitleRule(kind, NoTitleRule.Create(kind, pattern)?.Pattern ?? pattern);
         var stored = await db.UserNoTitleRules.Where(r => r.UserId == userId && r.Kind == kind).ToListAsync();
-        var matches = stored.Where(r => new NoTitleRule(r.Kind, r.Pattern).SameAs(target)).ToList();
+        var matches = stored.Where(r => new NoTitleRule(r.Kind, r.Pattern).SameAs(target) && (deletedAt is null || r.UpdatedAt <= deletedAt)).ToList();
         db.UserNoTitleRules.RemoveRange(matches);
         await db.SaveChangesAsync();
         return ServiceResult<bool>.Ok(matches.Count > 0);

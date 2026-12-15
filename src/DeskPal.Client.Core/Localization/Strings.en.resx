@@ -913,4 +913,36 @@ Restart DeskPal after installing it.</value>
   <data name="Plugin_UnknownAction" xml:space="preserve">
     <value>This plugin has no such action.</value>
   </data>
+  <data name="Me_LocalName" xml:space="preserve">
+    <value>Me</value>
+  </data>
+  <data name="LocalMerge_Message" xml:space="preserve">
+    <value>This computer has records from using DeskPal without signing in:
+{0}
+
+If merged, they also appear under the account "{1}". Whether they upload follows this account's sync settings. The signed-out records are kept and stay available after you sign out.
+
+You'll be asked once for this account. To merge later, export them while signed out and import them after signing in.</value>
+  </data>
+  <data name="LocalMerge_Stats" xml:space="preserve">
+    <value>· Usage stats: {0}</value>
+  </data>
+  <data name="LocalMerge_Rules" xml:space="preserve">
+    <value>· Categories: {0}</value>
+  </data>
+  <data name="LocalMerge_NoTitle" xml:space="preserve">
+    <value>· No-title rules: {0}</value>
+  </data>
+  <data name="LocalMerge_Failed" xml:space="preserve">
+    <value>Couldn't merge signed-out records: {0}. You'll be asked again the next time you sign in to this account.</value>
+  </data>
+  <data name="LocalMerge_FailedNoReason" xml:space="preserve">
+    <value>Couldn't merge signed-out records. You'll be asked again the next time you sign in to this account.</value>
+  </data>
+  <data name="Personal_PendingUpload" xml:space="preserve">
+    <value>{0} changes waiting to upload when connected to the server</value>
+  </data>
+  <data name="Personal_PendingUploadOne" xml:space="preserve">
+    <value>1 change waiting to upload when connected to the server</value>
+  </data>
 </root>

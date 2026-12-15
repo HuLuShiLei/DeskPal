@@ -129,6 +129,17 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
     if (!result.ok) setError(result.error ?? t("login.failed"));
   };
 
+  const useLocal = async () => {
+    setError(null);
+    setBusy(true);
+    const result = await bridge.request({ type: "auth.useLocal" });
+    // 成功时宿主关闭登录窗口、打开面板。
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.error ?? t("login.failed"));
+    }
+  };
+
   return (
     <div class="window">
       <div class="chrome">
@@ -229,6 +240,10 @@ export function LoginPage({ bridge }: { bridge: Bridge }) {
         )}
         <button type="submit" class="primary wide" disabled={busy}>
           {busy ? t("common.pleaseWait") : register ? t("login.register") : t("login.login")}
+        </button>
+        {/* 不登录、只在本机使用：type="button"，不提交表单、不触发 required 校验；提交中禁用。 */}
+        <button type="button" class="subtle local-entry" title={t("login.useLocalTip")} disabled={busy} onClick={useLocal}>
+          {t("login.useLocal")}
         </button>
       </form>
     </div>

@@ -106,7 +106,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 个人分类、不记录标题的规则、暂离时长和偏好设置（切换等待、外观、语言、关闭窗口时、窗口置顶、成员排序）统称个人数据，2026-11-19 起以本机为准，除本机外可以保存到下面三处之一。
 
 - 本机：`PersonalDataStore` 写 `%APPDATA%\DeskPal\personal\<userId>.json`（`PersonalData`：个人分类、不记录标题、删除记录），换账号时不用别人的数据。偏好设置和暂离时长仍在 `settings.json`。第一次启动时把旧的 `personal-rules.json` 和 `settings.json` 的 `noTitleRules` 迁移进来。
-- 同步到账号（`Users.PersonalSync`，默认关闭）：设置页开启前弹出警告，说明这些内容明文保存在服务器。开启时客户端把本机的个人数据发给 `POST /api/me/personal-sync`，Server 按每条规则的修改时间合并（客户端的时间晚于 Server 当前时间时按当前时间），偏好设置以账号为准，账号还没有暂离时长时用本机值，返回合并结果，客户端整份替换本机。之后修改先写 Server，再写本机。关闭时 `DELETE /api/me/personal-sync` 删除 Server 上的个人分类、不记录标题、暂离时长和偏好设置，本机保留。关闭期间个人分类和不记录标题的读写、暂离时长和偏好设置的写入返回 403 `personalSync.off`，客户端收到后把本机开关也关掉，本机数据保留，修改只保存在本机。读取也返回 403，是为了关闭时 Server 发出的 `rules.personalChanged` 不会让各台电脑拉到空列表、覆盖本机数据。迁移 `AddPersonalSync` 把 Server 上已有个人分类、偏好设置或暂离时长的账号设为开启，其他账号默认关闭。
+- 同步到账号（`Users.PersonalSync`，默认关闭）：设置页开启前弹出警告，说明这些内容明文保存在服务器。开启时客户端把本机的个人数据发给 `POST /api/me/personal-sync`，Server 按每条规则的修改时间合并（客户端的时间晚于 Server 当前时间时按当前时间），偏好设置以账号为准，账号还没有暂离时长时用本机值，返回合并结果，客户端整份替换本机。之后修改先写 Server，再写本机；连不上 Server（或返回 5xx）时照常写本机并立即生效，按（种类，内容）记成待上传（`personal\<userId>.pending.json`，同一条改几次只记一项，删除也算），设置页「同步到账号」下显示「N 项修改尚未上传，连接服务器后自动上传」。还有待上传的修改时，新的修改不再先试 Server，直接排在后面。重新连上（`RefreshAsync`，以及个人数据同步每 2 分钟一次的重试）时先逐条补传：存在的规则带本机修改时间 `updatedAt` 调用 `PUT`，已删除的带删除时间 `deletedAt` 调用 `DELETE`，Server 以较新的一方为准；全部补完才取 Server 的规则替换本机。某条在补传请求返回前又被修改时留在待上传里，下一轮按最新状态再传。补传时 Server 返回其他 4xx 的那条只留在本机；返回 403 或关闭同步到账号时清空待上传（HL-23）。关闭时 `DELETE /api/me/personal-sync` 删除 Server 上的个人分类、不记录标题、暂离时长和偏好设置，本机保留。关闭期间个人分类和不记录标题的读写、暂离时长和偏好设置的写入返回 403 `personalSync.off`，客户端收到后把本机开关也关掉，本机数据保留，修改只保存在本机。读取也返回 403，是为了关闭时 Server 发出的 `rules.personalChanged` 不会让各台电脑拉到空列表、覆盖本机数据。迁移 `AddPersonalSync` 把 Server 上已有个人分类、偏好设置或暂离时长的账号设为开启，其他账号默认关闭。
 - 同步文件夹：和使用统计的同步文件夹一样由用户自己的网盘同步，每台电脑写 `<文件夹>\DeskPal\<userId>\personal\<deviceId>.json`（`PersonalFile`，明文），读其他电脑的文件，每 2 分钟一次，修改后立即写。可以和使用统计用同一个文件夹（统计只读以设备号命名的目录）。按 `PersonalMerge` 合并：同一条（种类，内容）以最近修改的为准，删除也算修改，删除记录保留 90 天；偏好设置整份以修改时间晚的为准。和同步到账号只能开启一种。退出登录时停止。
 - 导入导出：`PersonalFile` 格式的 JSON（`format` 为 `deskpal-personal`），含个人分类、不记录标题、偏好设置和暂离时长。导入时文件里的规则覆盖本机相同的规则，并按导入时间算作修改，其他规则保留；开启了同步到账号时一并合并到 Server。
 
@@ -123,7 +123,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
   - 推测一致（`guessed`）：内置规则和任何人的个人分类都没有覆盖，至少 `MinUsers` 个账号上报过，多数人推测的类别不为空。
   - 未识别应用（`unknown`）：内置规则和个人分类都没有覆盖、不属于 `guessed` 的，至少 `ReviewMinUsers` 个账号上报过，最多 100 个。
 - 该接口要求请求头 `X-DeskPal-Maintainer` 等于 `Rules:MaintainerToken`，口令为空时返回 404。`.github/workflows/rule-candidates.yml` 每天北京时间 9:17 请求一次（避开整点）：`consensus` 和 `guessed` 写进 `builtin-rules.json` 并开 PR（`guessed` 写成带名称的规则，以后不再依赖安装路径），人工审核后合并；`signals` 和 `unknown` 需要人工判断，写进 PR 说明，同时更新 issue「内置规则库：待人工确认」（没有文件改动时开不了 PR）。
-- 内置规则保存在 `builtin-rules.json`（目前版本 10，413 条，其中约 70 条是 Mac 应用的 Bundle ID，中文名称都带 `names.en`；另有 `folders` 列出 11 个游戏库目录），Server 启动时把规则写入数据库、目录写入 `AppMeta`；客户端启动时带上已缓存的版本号请求，版本相同就不返回规则。缓存里还没有目录的客户端按版本 0 请求，拿一次完整的规则库。目录放在单独的字段里，不是新的 `RuleKind`，旧客户端不认识新枚举值会读不了整个规则库。里面的网站和标题规则不参与浏览器的默认分类。版本 3 起没有 `Music`、`Shopping`、`Social`、`News`、`Reading`。
+- 内置规则保存在 `builtin-rules.json`（目前版本 10，413 条，其中约 70 条是 Mac 应用的 Bundle ID，中文名称都带 `names.en`；另有 `folders` 列出 11 个游戏库目录），Server 启动时把规则写入数据库、目录写入 `AppMeta`；客户端（`DeskPal.Client.App`）编译时把这份文件作为嵌入资源打包（HL-23），和缓存比较版本号用较新的一份，断网第一次启动也能按规则识别；启动时带上这个版本号请求，版本相同就不返回规则，Server 返回的版本比它旧时也不替换。缓存里还没有目录的客户端按版本 0 请求，拿一次完整的规则库。目录放在单独的字段里，不是新的 `RuleKind`，旧客户端不认识新枚举值会读不了整个规则库。里面的网站和标题规则不参与浏览器的默认分类。版本 3 起没有 `Music`、`Shopping`、`Social`、`News`、`Reading`。
 - 分类口径：桌面应用里，企业微信、飞书、钉钉、Slack、Teams、邮箱和会议软件归为 `Work`；QQ、微信、Telegram 等个人聊天归为 `Communication`。浏览器里的网页不再按网站种类细分。音乐播放器、Kindle、calibre、Discord 没有单独类别，显示为“其他活动”和应用名。
 
 ## 状态判断和防抖
@@ -202,6 +202,13 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 - 注册页的「注册邀请码」输入框只在最近一次取到的 `requireSignupInvite` 为 true 时显示，没取到或取失败不显示。页面发 `server.info`（`serverUrl` 不传时用已保存的地址，不保存）：打开登录页且有已保存地址时、地址框改过后失去焦点时各取一次，只采用最后一次的结果；登录、注册的结果也会更新它。登录窗口只在登录或注册成功（`ClientStartup.SignsIn`）时关闭。
 - 不同服务器的账号数据天然分开：使用统计、个人数据都按 Server 发的 `UserId` 存放。退出登录会重启客户端，Hub 和接口都用新地址。
 
+### 不登录使用（本机模式）
+
+- 登录页「不登录使用」发 `auth.useLocal`，`ClientStartup.UseLocal` 不发任何请求：`LocalMode` 设为 true，`UserId` 换成固定的 `AppSettings.LocalUserId`（`00000000-0000-0000-0000-0000000010ca`），清掉 token、`personalSync`、`shareUsage`、管理员和注册邀请码标记，`serverUrl` 和用户名保留，保存后进面板。之后启动（`ClientStartup.StartsLocal`）直接进面板，带 `--sign-in` 启动时例外。使用统计、个人数据都按这个身份存放（`usage\<LocalUserId>.db`、`personal\<LocalUserId>.json`），和账号的天然分开。
+- 本机模式不连 Server：三个平台启动时不连 Hub（`HubService.Start` 也会直接返回）、不请求内置规则和房间；`ApiClient` 里需要登录的请求不发出，直接抛 `ApiException.LocalMode`（-2）；不发使用上报。没有房间，状态不经切换等待和倒计时（`PresenceCoordinator.EffectiveDelay` 为 0），已保存的暂停分享不生效，但设置值不改。
+- 面板：`PanelState.Local` 为 true，「我」的名字是「我」（`Me_LocalName`），没有房间、成员、空提示、隐私和待提交状态，统计没有查看记录、同步到服务器；页面隐藏标题栏的房间菜单和连接状态、首页的成员和暂停分享、设置里的第二张账号卡片、切换等待、分享使用数据、同步到账号，房间页换成「登录后使用房间」卡片。设置页和房间页的「登录」发 `auth.signIn`，`PanelBridge.SignIn` 以 `--sign-in` 重启到登录页；在登录页关掉窗口不登录时，下次启动仍是本机模式。
+- 登录成功时 `LocalMode` 设回 false 再保存。之后 `LocalMergeService` 在后台数一次本机身份下的记录（使用统计的天数、个人分类和不记录标题的条数），不为空且这台电脑还没问过这个账号（`settings.json` 的 `localMergeAsked`）时，`PanelState.LocalMerge` 带上问题文字，页面弹「并入本机记录」。弹窗按「并入本机记录 → 帮助改进默认分类 → 更新内容」的顺序一次一个；还在统计时 `PanelState.LocalMergeCounting` 为 true，页面先不弹其他对话框。「并入」（`localData.merge`）：使用统计按 `SqliteUsageStore.Import` 导入（同一电脑、同一开始时间的片段不重复）；个人数据按 `PersonalMerge` 合并进账号（同一条以修改时间较新的为准；本机的删除记录不带过去，不会删掉账号里的规则），开了同步到账号就照常上传，断网时按断网修改记成待上传。本机的记录保留。「不并入」或 Esc（`localData.skipMerge`）不改任何数据。两者都记为已问过；并入失败不记，下次登录再问（HL-23）。
+
 在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?signup=empty|limit|slow|error|off|notAdmin` 让注册邀请码页为空、满 100 条、列表晚 1.5 秒返回、加载失败、服务器已关闭、已不是管理员（作废 `P4W8N2KD` 模拟作废时刚被用掉），`?fail` 让所有命令失败，`?page=login` 打开登录页（默认没有已保存地址；`&server=saved|http|long` 换成已保存的 https 地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、含 `ftp://`、含 `unreachable`、含 `notdeskpal`、含 `redirect` 分别返回对应报错；`&invite=required` 或地址里含 `invite` 时服务器要求注册邀请码），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
 
 ## 使用统计
@@ -266,13 +273,13 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 | PUT | `/api/me/password` | 修改密码（`ChangePasswordRequest`）：当前密码不对返回 403 `auth.currentPasswordWrong`，新密码至少 8 位。不换会话，当前登录保持有效 |
 | POST | `/api/me/delete` | 注销账号（`DeleteAccountRequest`，带密码确认）：仍是某个房间的所有者时返回 409 `auth.ownsRooms`，要先转让或解散。删除账号和服务器上属于它的全部数据（成员身份、踢出和屏蔽记录、个人数据、使用上报、同步的统计），给原来所在的每个房间广播 `room.memberLeft`。用 POST 是因为请求体里要带密码 |
 | GET | `/api/me/rules` | 我的个人分类，最近修改的在前；未开启同步到账号时返回 403 `personalSync.off`，客户端据此关闭本机开关、保留本机数据 |
-| PUT | `/api/me/rules` | 按（种类，标准化后的内容）新增或覆盖个人分类（`UpsertUserRuleRequest`），之后给自己的连接发 `rules.personalChanged` |
-| DELETE | `/api/me/rules?kind=&pattern=` | 删除一条个人分类，返回 204。上面两个写入接口在未开启同步到账号时返回 403 `personalSync.off` |
+| PUT | `/api/me/rules` | 按（种类，标准化后的内容）新增或覆盖个人分类（`UpsertUserRuleRequest`），之后给自己的连接发 `rules.personalChanged`。带 `updatedAt`（断网时的修改补传）时按这个时间记录（晚于当前时间按当前时间），Server 上同一条更新时直接返回 Server 上的那条 |
+| DELETE | `/api/me/rules?kind=&pattern=[&deletedAt=]` | 删除一条个人分类，返回 204；带 `deletedAt` 时只删除修改时间不晚于它的。上面两个写入接口在未开启同步到账号时返回 403 `personalSync.off` |
 | POST | `/api/me/personal-sync` | 开启同步到账号并合并本机的个人数据（`PersonalDataDto`），返回账号上的合并结果，给自己的连接发 `rules.personalChanged` |
 | DELETE | `/api/me/personal-sync` | 关闭同步到账号，删除 Server 上的个人分类、不记录标题、暂离时长和偏好设置，返回 204 |
 | GET | `/api/me/no-title-rules` | 我的不记录标题规则（`NoTitleRuleDto`）；未开启同步返回 403 `personalSync.off` |
-| PUT | `/api/me/no-title-rules` | 新增一条（`UpsertNoTitleRuleRequest`），相同的（种类，内容，不区分大小写）只更新时间；内容不合法返回 400 `noTitle.invalid`，超过 200 条返回 409 `noTitle.limit`，未开启同步返回 403 `personalSync.off` |
-| DELETE | `/api/me/no-title-rules?kind=&pattern=` | 删除一条，返回 204；未开启同步返回 403 |
+| PUT | `/api/me/no-title-rules` | 新增一条（`UpsertNoTitleRuleRequest`），相同的（种类，内容，不区分大小写）只更新时间，`updatedAt` 同上；内容不合法返回 400 `noTitle.invalid`，超过 200 条返回 409 `noTitle.limit`，未开启同步返回 403 `personalSync.off` |
+| DELETE | `/api/me/no-title-rules?kind=&pattern=[&deletedAt=]` | 删除一条，返回 204，`deletedAt` 同上；未开启同步返回 403 |
 | PUT | `/api/me/sharing` | 是否分享使用数据（`SetSharingRequest`）；关闭时删除已上报的未识别应用 |
 | POST | `/api/me/usage` | 上报今天的未识别应用（`UsageReportRequest`，最多 50 个，只收应用）。没有同意分享时返回 403 |
 | GET | `/api/me/stats-sync` | 使用统计同步的状态（`StatsSyncStatusDto`）：是否开启、盐、校验值、每天的版本号、`Allowed`（是否在名单里）。关闭或不在名单里时盐和校验值为空，日期列表为空 |
@@ -348,12 +355,13 @@ Server 启动时自动执行还没应用的迁移，部署不需要手动删除�
 
 | 文件 | 内容 |
 |---|---|
-| `settings.json` | Server 地址（`serverUrl`，没有内置默认值，全新安装为空；在登录页填写，探测成功后保存，见「服务器地址」；联调也可以直接改这里）、当前用户、DPAPI 加密的 token、选中的 Room、是否为无房间（`noRoom`）、空闲和防抖参数、暂停分享、是否加入测试版（`includePrerelease`，空则沿用安装渠道）、是否分享使用数据（`shareUsage`，以 Server 为准）、关闭按钮（`closeAction`：`ask`、`minimize`、`tray`、`quit`）、本机设备号（`deviceId`，写进统计片段）、是否开启同步到账号（`personalSync`）、偏好设置的修改时间（`preferencesUpdatedAt`，同步文件夹用）、个人数据的同步文件夹（`personalFolder`）。旧版本的不记录标题（`noTitleRules`）在启动时迁移到 `personal\<userId>.json` 后清空 |
+| `settings.json` | 是否本机模式（`localMode`）和已问过并入本机记录的账号（`localMergeAsked`）、Server 地址（`serverUrl`，没有内置默认值，全新安装为空；在登录页填写，探测成功后保存，见「服务器地址」；联调也可以直接改这里）、当前用户、DPAPI 加密的 token、选中的 Room、是否为无房间（`noRoom`）、空闲和防抖参数、暂停分享、是否加入测试版（`includePrerelease`，空则沿用安装渠道）、是否分享使用数据（`shareUsage`，以 Server 为准）、关闭按钮（`closeAction`：`ask`、`minimize`、`tray`、`quit`）、本机设备号（`deviceId`，写进统计片段）、是否开启同步到账号（`personalSync`）、偏好设置的修改时间（`preferencesUpdatedAt`，同步文件夹用）、个人数据的同步文件夹（`personalFolder`）。旧版本的不记录标题（`noTitleRules`）在启动时迁移到 `personal\<userId>.json` 后清空 |
 | `usage\<userId>.db` | 使用统计（SQLite），见「使用统计」。卸载不删除，可以在统计页清除 |
 | `usage\<userId>.sync-key` | 同步到服务器的盐和密钥（JSON，密钥用 DPAPI 加密）。关闭同步、发现已在别处关闭或 PIN 码已更换、退出登录时删除 |
 | `usage\<userId>.folder-sync` | 同步文件夹的路径、盐和密钥（JSON，密钥用 DPAPI 加密）。停止同步、发现文件夹已重新设置、退出登录时删除 |
 | `personal\<userId>.json` | 个人数据：个人分类、不记录标题和删除记录，以本机为准。旧版本的 `personal-rules.json` 第一次启动时迁移 |
-| `builtin-rules.json` | 内置规则缓存（含其他语言的名称） |
+| `personal\<userId>.pending.json` | 开启同步到账号时断网修改、还没补传的规则（`PersonalData.Key` 列表），补完删除，见「个人数据」 |
+| `builtin-rules.json` | 内置规则缓存（含其他语言的名称）；没有或比客户端打包的旧时用打包的 |
 | `unclassified-<userId>.json` | 当天未识别应用的前台时长（`day` + `apps`），第二天启动时不再使用 |
 | `<安装目录>\logs\deskpal.log` | 客户端运行日志。超过 1 MB 后改名为 `deskpal-时间.log`，最多保留 5 个旧文件，超过 7 天的旧文件删除。不记录窗口标题、媒体标题、域名、页面标题、密码、token、邀请码 |
 | `<安装目录>\logs\setup.log` | 最近一次通过安装向导安装时 Velopack Setup.exe 的日志 |

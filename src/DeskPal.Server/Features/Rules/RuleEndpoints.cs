@@ -44,10 +44,10 @@ public static class RuleEndpoints
             return result.ToHttp();
         });
 
-        me.MapDelete("/rules", async (RuleKind kind, string pattern, HttpContext ctx, UserRuleService rules, RoomNotifier notifier) =>
+        me.MapDelete("/rules", async (RuleKind kind, string pattern, DateTimeOffset? deletedAt, HttpContext ctx, UserRuleService rules, RoomNotifier notifier) =>
         {
             var userId = ctx.User.GetUserId();
-            var result = await rules.DeleteAsync(userId, kind, pattern);
+            var result = await rules.DeleteAsync(userId, kind, pattern, deletedAt);
             if (!result.IsSuccess)
             {
                 return result.ToHttp();

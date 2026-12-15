@@ -213,7 +213,8 @@
     "personal": {
       "accountSync": false,
       "folder": null,
-      "folderUnavailable": false
+      "folderUnavailable": false,
+      "pending": null
     },
     "plugins": {
       "items": [
@@ -426,5 +427,8 @@
       "label": "Title contains · 病历"
     }
   ],
-  "signupInvites": true
+  "signupInvites": true,
+  "local": false,
+  "localMerge": null,
+  "localMergeCounting": false
 }

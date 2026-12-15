@@ -101,7 +101,8 @@ public sealed class AppDelegate : NSApplicationDelegate
         _logs.Write("INF", "DeskPal", "Starting");
         var api = new ApiClient(settings);
         var notice = new Ref<string?>(_args.Contains(SignedOutArg) ? Strings.Login_SignedOutElsewhere : null);
-        if (!await ClientStartup.RestoreSessionAsync(settings, store, api, _logs, notice)
+        if (!ClientStartup.StartsLocal(settings, _args)
+            && !await ClientStartup.RestoreSessionAsync(settings, store, api, _logs, notice)
             && !await new LoginController(settings, store, api, notice.Value).ShowAsync())
         {
             _logs.Write("INF", "DeskPal", "Stopped before the panel opened");
@@ -141,6 +142,11 @@ public sealed class AppDelegate : NSApplicationDelegate
             await LogoutAsync();
             return true;
         });
+        bridge.SignIn = () => MainThread.InvokeAsync(async () =>
+        {
+            await RestartSignedOutAsync(ClientStartup.SignInArg);
+            return true;
+        });
         hub.SessionEnded += OnSessionEnded;
         api.Unauthorized += OnSessionEnded;
 
@@ -148,9 +154,13 @@ public sealed class AppDelegate : NSApplicationDelegate
         rooms.Notify += MacPlatform.Notify;
         ClientStartup.Wire(services);
         await _host.StartAsync();
-        hub.Start();
-        _ = ClientStartup.RefreshBuiltinRulesAsync(services);
-        _ = RefreshRoomsAsync(rooms);
+        // Local mode (not signed in) never reaches the server: no hub, no rooms, the bundled or cached builtin rules.
+        if (!settings.LocalMode)
+        {
+            hub.Start();
+            _ = ClientStartup.RefreshBuiltinRulesAsync(services);
+            _ = RefreshRoomsAsync(rooms);
+        }
         _updates = new CancellationTokenSource();
         _ = updates.RunPeriodicAsync(_updates.Token);
 

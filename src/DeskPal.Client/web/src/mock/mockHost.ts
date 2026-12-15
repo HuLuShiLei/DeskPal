@@ -1,5 +1,5 @@
 // 浏览器里开发用的模拟宿主。初始状态来自 C# 测试生成的 fixtures，命令的效果在这里粗略模拟。
-// 地址参数：?mock=default|no-room|guest|updated 选样例；?lang=en 用英文样例；?fail 让所有命令失败；?page=login 打开登录页；?page=card 打开第一个成员的置顶小卡片；?sync=on|pin|error|folder|unavailable 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问；?existing 让选择的文件夹里已有其他电脑的同步数据；?crowd 多加几位各种状态的成员。
+// 地址参数：?mock=default|no-room|guest|updated|local|merge 选样例（local 是未登录的面板，merge 是登录后第一次的并入询问）；?merge 在任一样例上弹并入询问，&mergeFail 让并入失败；?lang=en 用英文样例；?fail 让所有命令失败；?page=login 打开登录页；?page=card 打开第一个成员的置顶小卡片；?sync=on|pin|error|folder|unavailable 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问；?existing 让选择的文件夹里已有其他电脑的同步数据；?crowd 多加几位各种状态的成员。
 // 发出的命令记在 window.__sent，方便检查。
 
 import type { CommandResult, HostMessage, MemberItem, NoTitleKind, PanelState, PrivacyLevel, SignupInviteItem, StatsAppView, StatsView, Transport } from "../bridge";
@@ -8,11 +8,15 @@ import statsViews from "./fixtures/stats.json";
 import statsApps from "./fixtures/stats-apps.json";
 import enStatsApps from "./fixtures/en/stats-apps.json";
 import guestState from "./fixtures/guest.json";
+import localState from "./fixtures/local.json";
+import mergeState from "./fixtures/merge.json";
 import noRoomState from "./fixtures/no-room.json";
 import updatedState from "./fixtures/updated.json";
 import enDefaultState from "./fixtures/en/default.json";
 import enStatsViews from "./fixtures/en/stats.json";
 import enGuestState from "./fixtures/en/guest.json";
+import enLocalState from "./fixtures/en/local.json";
+import enMergeState from "./fixtures/en/merge.json";
 import enNoRoomState from "./fixtures/en/no-room.json";
 import enUpdatedState from "./fixtures/en/updated.json";
 
@@ -27,6 +31,8 @@ const fixtures: Record<string, PanelState> = {
   "no-room": noRoomState as PanelState,
   guest: guestState as PanelState,
   updated: updatedState as PanelState,
+  local: localState as PanelState,
+  merge: mergeState as PanelState,
 };
 
 const enFixtures: Record<string, PanelState> = {
@@ -34,6 +40,8 @@ const enFixtures: Record<string, PanelState> = {
   "no-room": enNoRoomState as PanelState,
   guest: enGuestState as PanelState,
   updated: enUpdatedState as PanelState,
+  local: enLocalState as PanelState,
+  merge: enMergeState as PanelState,
 };
 
 type Incoming = { id?: number; type: string; [key: string]: unknown };
@@ -87,6 +95,8 @@ export function createMockTransport(params: URLSearchParams): Transport {
   const appViews = (english ? enStatsApps : statsApps) as unknown as Record<string, StatsAppView>;
   const initial = samples[params.get("mock") ?? "default"] ?? samples.default;
   const state: PanelState = structuredClone(initial);
+  // ?merge：在当前样例上弹并入询问（正文取 C# 生成的 merge 样例）。
+  if (params.has("merge")) state.localMerge = samples.merge.localMerge;
   const syncSample = params.get("sync");
   const folderPath = L("D:\\OneDrive\\文档\\DeskPal 同步", "D:\\OneDrive\\Documents\\DeskPal sync");
   if (state.usage && (syncSample === "folder" || syncSample === "unavailable")) {
@@ -103,6 +113,14 @@ export function createMockTransport(params: URLSearchParams): Transport {
   sortMembers();
   const personalSample = params.get("personal");
   if (personalSample === "account") state.settings.personal = { accountSync: true, folder: null, folderUnavailable: false };
+  // ?personal=pending：开启同步到账号，3 项修改尚未上传；配合 ?mock=guest（未连接服务器）看顶部提示条。
+  else if (personalSample === "pending")
+    state.settings.personal = {
+      accountSync: true,
+      folder: null,
+      folderUnavailable: false,
+      pending: L("3 项修改尚未上传，连接服务器后自动上传", "3 changes waiting to upload when connected to the server"),
+    };
   else if (personalSample === "folder" || personalSample === "unavailable")
     state.settings.personal = { accountSync: false, folder: folderPath, folderUnavailable: personalSample === "unavailable" };
   // 已保存的服务器地址。默认没有（全新安装）；&server=saved：https 地址；&server=http：局域网的 http 地址；&server=long：很长的地址（看单行省略）。
@@ -540,6 +558,29 @@ export function createMockTransport(params: URLSearchParams): Transport {
       case "plugins.refresh":
       case "plugins.openFolder":
       case "plugins.action":
+        return { ok: true, error: null };
+      // 宿主会关闭登录窗口、打开未登录的面板；这里换到 ?mock=local 看结果。
+      case "auth.useLocal":
+        setTimeout(() => location.assign(`?mock=local${english ? "&lang=en" : ""}`), 300);
+        return { ok: true, error: null };
+      // 宿主会关闭面板、重新打开登录页。
+      // ?fail 时上面已整体失败；&mergeFail 只让并入失败，看报错 toast。
+      case "localData.merge":
+        state.localMerge = null;
+        if (params.has("mergeFail"))
+          return {
+            ok: false,
+            error: L(
+              "无法并入未登录时的记录：无法连接服务器，请检查网络后重试。下次登录此账号时将再次询问。",
+              "Couldn't merge signed-out records: Can't reach the server. Check your network and try again. You'll be asked again the next time you sign in to this account.",
+            ),
+          };
+        break;
+      case "localData.skipMerge":
+        state.localMerge = null;
+        break;
+      case "auth.signIn":
+        setTimeout(() => location.assign(`?page=login${english ? "&lang=en" : ""}`), 300);
         return { ok: true, error: null };
       case "update.restart":
       case "me.changePassword":

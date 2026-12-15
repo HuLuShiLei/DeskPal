@@ -100,7 +100,8 @@ public sealed class LinuxApp
         LauncherEntry.Ensure();
         var api = new ApiClient(settings);
         var notice = new Ref<string?>(_args.Contains(SignedOutArg) ? Strings.Login_SignedOutElsewhere : null);
-        if (!await ClientStartup.RestoreSessionAsync(settings, store, api, _logs, notice)
+        if (!ClientStartup.StartsLocal(settings, _args)
+            && !await ClientStartup.RestoreSessionAsync(settings, store, api, _logs, notice)
             && !await new LoginController(_application, settings, store, api, notice.Value).ShowAsync())
         {
             _logs.Write("INF", "DeskPal", "Stopped before the panel opened");
@@ -135,6 +136,11 @@ public sealed class LinuxApp
             await LogoutAsync();
             return true;
         });
+        bridge.SignIn = () => MainThread.InvokeAsync(async () =>
+        {
+            await RestartSignedOutAsync(ClientStartup.SignInArg);
+            return true;
+        });
         // SIGTERM (logout, kill) reaches the host's lifetime first; the GTK loop has to end with it.
         services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(
             () => MainThread.Post(() => _ = ExitAsync(applyUpdate: false)));
@@ -150,9 +156,13 @@ public sealed class LinuxApp
         rooms.Notify += LinuxPlatform.Notify;
         ClientStartup.Wire(services);
         await _host.StartAsync();
-        hub.Start();
-        _ = ClientStartup.RefreshBuiltinRulesAsync(services);
-        _ = RefreshRoomsAsync(rooms);
+        // Local mode (not signed in) never reaches the server: no hub, no rooms, the bundled or cached builtin rules.
+        if (!settings.LocalMode)
+        {
+            hub.Start();
+            _ = ClientStartup.RefreshBuiltinRulesAsync(services);
+            _ = RefreshRoomsAsync(rooms);
+        }
         _updates = new CancellationTokenSource();
         _ = updates.RunPeriodicAsync(_updates.Token);
 

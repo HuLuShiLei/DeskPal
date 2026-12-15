@@ -10,6 +10,8 @@ export function StatusPage({ state, onViewStats }: { state: PanelState; onViewSt
   return (
     <>
       <MyStatus state={state} />
+      {/* 未登录时没有房间成员，登录说明只在房间页出现一次。 */}
+      {!state.local && (
       <Section
         title={
           <>
@@ -27,6 +29,7 @@ export function StatusPage({ state, onViewStats }: { state: PanelState; onViewSt
         )}
         {room && state.members.length > 0 && <MemberList roomId={room.id} members={state.members} onViewStats={onViewStats} />}
       </Section>
+      )}
       {state.unclassified.length > 0 && <Unclassified state={state} />}
     </>
   );
@@ -251,10 +254,13 @@ function MyStatus({ state }: { state: PanelState }) {
             </button>
           )}
           <span class="spacer" />
-          <label class="inline-switch">
-            {t("status.pause")}
-            <Switch checked={me.paused} label={t("status.pause")} onChange={(v) => run({ type: "presence.pause", paused: v })} />
-          </label>
+          {/* 暂停分享只影响房间成员看到什么，未登录时不显示。 */}
+          {!state.local && (
+            <label class="inline-switch">
+              {t("status.pause")}
+              <Switch checked={me.paused} label={t("status.pause")} onChange={(v) => run({ type: "presence.pause", paused: v })} />
+            </label>
+          )}
         </div>
       </div>
     </Section>

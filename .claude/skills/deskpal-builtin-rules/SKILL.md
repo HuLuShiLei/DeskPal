@@ -25,7 +25,7 @@ description: 维护 DeskPal 内置分类规则库 builtin-rules.json：新增或
 
    `Rule_file_follows_the_format` 检查类别名、规则种类、写法（`.exe`、`www.`、协议头、大写）、标准化之后的重复项、浏览器进程不该有 `Process` 规则、`names` 的键和 `folders` 的写法，失败信息逐条列出问题；`Chinese_names_have_an_english_name` 要求中文名称都有 `names.en`。每天候选 PR 新增中文名规则时从「中文名(英文名)」的括号里取 `names.en`，取不到的不写入、列在待人工确认里（`.github/scripts/rule-names.mjs`）；英文名的规则只有 `name`，审核时可改成常用中文名并补 `names.en`。
 4. `dotnet test`。`ClassifierTests` 用的是 `TestData` 里手写的规则，不会读取真实文件；要锁定某条新规则的行为，就在里面加一条用例，规则写成和 JSON 里一样。`BuiltinRulesTests` 读取真实的 JSON，锁定办公聊天、个人聊天和 Discord 的分类，改了这几类要同步它的用例。
-5. 启动 Server，日志里应该出现规则库更新到新版本。客户端下次启动时会请求 `/api/rules/builtin?version=旧版本` 拿到新规则，并缓存到客户端设置目录（Windows `%APPDATA%\DeskPal`，macOS `~/Library/Application Support/DeskPal`，Linux `~/.config/DeskPal`）的 `builtin-rules.json`。
+5. 启动 Server，日志里应该出现规则库更新到新版本。客户端编译时也会把这份文件打包进去（`DeskPal.Client.App` 的嵌入资源），新装的客户端不连 Server 也用它；客户端下次启动时会请求 `/api/rules/builtin?version=旧版本` 拿到新规则，并缓存到客户端设置目录（Windows `%APPDATA%\DeskPal`，macOS `~/Library/Application Support/DeskPal`，Linux `~/.config/DeskPal`）的 `builtin-rules.json`。
 
 ## 分类口径
 

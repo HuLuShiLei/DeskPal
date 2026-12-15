@@ -12,6 +12,17 @@ namespace DeskPal.Client.Core.Ui;
 /// </summary>
 /// <param name="Locale">zh-CN or en: the language of the text in this state. The page switches its own text to match.</param>
 /// <param name="SignupInvites">Show the signup invites page: an admin on a server that requires signup invites.</param>
+/// <param name="LocalMerge">
+/// The first time this account is used on a computer with records from local mode: the question whether to merge them,
+/// counts and account name included. The page asks once, before the other dialogs. null otherwise.
+/// </param>
+/// <param name="LocalMergeCounting">
+/// Still counting the local records for <see cref="LocalMerge"/>; the page holds its other dialogs until this is false.
+/// </param>
+/// <param name="Local">
+/// Using DeskPal without signing in (local mode, shown as 「未登录」): no server, no rooms. The page hides what only an account
+/// has and shows the sign-in card on the rooms page and in Settings; <see cref="Connection"/> is not shown.
+/// </param>
 public sealed record PanelState(
     ConnectionView Connection,
     MeView Me,
@@ -28,7 +39,10 @@ public sealed record PanelState(
     UsageView? Usage = null,
     string Locale = UiLanguage.Chinese,
     IReadOnlyList<NoTitleItem>? NoTitleRules = null,
-    bool SignupInvites = false);
+    bool SignupInvites = false,
+    bool Local = false,
+    string? LocalMerge = null,
+    bool LocalMergeCounting = false);
 
 public sealed record ConnectionView(bool Connected, string Text);
 
@@ -181,4 +195,10 @@ public sealed record PluginNote(string Key, string? Text = null, string Tone = "
 /// <param name="AccountSync">Synced with the account on the server.</param>
 /// <param name="Folder">The sync folder, when on. Off while account sync is on.</param>
 /// <param name="FolderUnavailable">The folder is set but cannot be reached right now.</param>
-public sealed record PersonalView(bool AccountSync, string? Folder = null, bool FolderUnavailable = false);
+/// <param name="Pending">With account sync on: how many changes wait to be uploaded, shown under 「同步到账号」; null when none.</param>
+public sealed record PersonalView(bool AccountSync, string? Folder = null, bool FolderUnavailable = false, string? Pending = null)
+{
+    /// <summary>The <see cref="Pending"/> text for <paramref name="count"/> waiting changes.</summary>
+    public static string? PendingText(bool accountSync, int count) =>
+        !accountSync || count <= 0 ? null : count == 1 ? Strings.Personal_PendingUploadOne : UiLanguage.Format(Strings.Personal_PendingUpload, count);
+}

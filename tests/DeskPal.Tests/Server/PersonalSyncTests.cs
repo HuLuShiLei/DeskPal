@@ -88,6 +88,60 @@ public sealed class PersonalSyncTests : IClassFixture<PersonalSyncTests.ServerFa
     }
 
     [Fact]
+    public async Task A_change_made_offline_does_not_overwrite_a_newer_one()
+    {
+        var http = _factory.CreateClient();
+        var alice = await RegisterAsync(http, "alice");
+        var token = alice.Token;
+        await SendAsync<PersonalDataDto>(http, HttpMethod.Post, "/api/me/personal-sync", new PersonalDataDto([], []), token);
+        var hourAgo = DateTimeOffset.UtcNow.AddHours(-1);
+        var twoHoursAgo = hourAgo.AddHours(-1);
+
+        // Changed on another computer just now; this computer's older offline change arrives later and loses.
+        var current = await SendAsync<UserRuleDto>(http, HttpMethod.Put, "/api/me/rules", new UpsertUserRuleRequest(RuleKind.Process, "wechat", ActivityCategory.Work, "微信"), token);
+        var stale = await SendAsync<UserRuleDto>(http, HttpMethod.Put, "/api/me/rules", new UpsertUserRuleRequest(RuleKind.Process, "wechat", ActivityCategory.Communication, "微信", hourAgo), token);
+        Assert.Equal((ActivityCategory.Work, current.UpdatedAt), (stale.Category, stale.UpdatedAt));
+
+        // An offline deletion older than the rule keeps it; a newer one removes it.
+        using (var older = await RawAsync(http, HttpMethod.Delete, $"/api/me/rules?kind=Process&pattern=wechat&deletedAt={Uri.EscapeDataString(hourAgo.ToString("O"))}", null, token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, older.StatusCode);
+        }
+
+        Assert.Single(await SendAsync<List<UserRuleDto>>(http, HttpMethod.Get, "/api/me/rules", null, token));
+
+        // A new rule made offline keeps the time it was made, so a later stale change cannot overwrite it either.
+        var made = await SendAsync<UserRuleDto>(http, HttpMethod.Put, "/api/me/rules", new UpsertUserRuleRequest(RuleKind.Domain, "bilibili.com", ActivityCategory.Video, null, hourAgo), token);
+        Assert.Equal(hourAgo, made.UpdatedAt, TimeSpan.FromMilliseconds(1));
+        var older2 = await SendAsync<UserRuleDto>(http, HttpMethod.Put, "/api/me/rules", new UpsertUserRuleRequest(RuleKind.Domain, "bilibili.com", ActivityCategory.Work, null, twoHoursAgo), token);
+        Assert.Equal(ActivityCategory.Video, older2.Category);
+
+        using (var newer = await RawAsync(http, HttpMethod.Delete, $"/api/me/rules?kind=Process&pattern=wechat&deletedAt={Uri.EscapeDataString(DateTimeOffset.UtcNow.AddSeconds(1).ToString("O"))}", null, token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, newer.StatusCode);
+        }
+
+        Assert.Equal("bilibili.com", (await SendAsync<List<UserRuleDto>>(http, HttpMethod.Get, "/api/me/rules", null, token)).Single().Pattern);
+
+        // The same for no-title rules.
+        await SendAsync<NoTitleRuleDto>(http, HttpMethod.Put, "/api/me/no-title-rules", new UpsertNoTitleRuleRequest(NoTitleKind.Title, "识别码"), token);
+        using (var older = await RawAsync(http, HttpMethod.Delete, $"/api/me/no-title-rules?kind=Title&pattern=识别码&deletedAt={Uri.EscapeDataString(hourAgo.ToString("O"))}", null, token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, older.StatusCode);
+        }
+
+        Assert.Single(await SendAsync<List<NoTitleRuleDto>>(http, HttpMethod.Get, "/api/me/no-title-rules", null, token));
+        var offline = await SendAsync<NoTitleRuleDto>(http, HttpMethod.Put, "/api/me/no-title-rules", new UpsertNoTitleRuleRequest(NoTitleKind.App, "向日葵", hourAgo), token);
+        Assert.Equal(hourAgo, offline.UpdatedAt, TimeSpan.FromMilliseconds(1));
+        using (var newer = await RawAsync(http, HttpMethod.Delete, $"/api/me/no-title-rules?kind=Title&pattern=识别码&deletedAt={Uri.EscapeDataString(DateTimeOffset.UtcNow.AddSeconds(1).ToString("O"))}", null, token))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, newer.StatusCode);
+        }
+
+        Assert.Equal("向日葵", (await SendAsync<List<NoTitleRuleDto>>(http, HttpMethod.Get, "/api/me/no-title-rules", null, token)).Single().Pattern);
+    }
+
+    [Fact]
     public void Migration_turns_sync_on_only_for_accounts_that_kept_data()
     {
         var path = Path.Combine(Path.GetTempPath(), $"deskpal-migration-{Guid.NewGuid():N}.db");
