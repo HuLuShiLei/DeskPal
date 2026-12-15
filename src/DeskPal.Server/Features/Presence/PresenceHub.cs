@@ -97,16 +97,15 @@ public sealed class PresenceHub(RoomService rooms, ConnectionRegistry connection
         await Clients.GroupExcept(RoomNotifier.GroupName(stamped.RoomId), excluded).Receive(stamped);
     }
 
-    /// <summary>Records when I left the room and tells its members, except those blocked by or blocking me.</summary>
+    /// <summary>Records when I left the room and tells its other members, except those blocked by or blocking me.</summary>
     private async Task LeftAsync(Guid roomId, Guid userId, DateTimeOffset now)
     {
         await rooms.SetLastSeenAsync(roomId, userId, now);
         var offline = PresenceStore.Offline(roomId, userId, now);
         store.Set(offline);
         var peers = await rooms.GetBlockPeersAsync(roomId, userId);
-        var group = RoomNotifier.GroupName(roomId);
-        var recipients = peers.Count == 0 ? Clients.Group(group) : Clients.GroupExcept(group, connections.Get(peers));
-        await recipients.Receive(offline);
+        peers.Add(userId);
+        await Clients.GroupExcept(RoomNotifier.GroupName(roomId), connections.Get(peers)).Receive(offline);
     }
 
     /// <summary>Delivered only when both are members of the room and neither blocked the other. Otherwise dropped without telling the sender why.</summary>

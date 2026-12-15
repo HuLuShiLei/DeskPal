@@ -163,12 +163,14 @@ public sealed class PresenceHubTests : IClassFixture<PresenceHubTests.ServerFact
         Assert.Equal(disconnectedAt, await LastSeenAsync(home.Id, alice.UserId));
         Assert.Null(await LastSeenAsync(office.Id, alice.UserId));
 
-        // AC-2：从 Home 切到 Office，之后断开。
-        (aliceHub, _) = await ConnectAsync(alice.Token);
+        // AC-2：从 Home 切到 Office，之后断开。离线不发给本人。
+        (aliceHub, var aliceInbox) = await ConnectAsync(alice.Token);
         await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, home.Id, working));
         await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceLeave, home.Id, new { }));
         var switchedAt = (await NextAsync(bobInbox, e => OfflineFrom(e, home.Id))).ReadPayload<PresenceSnapshot>()!.Since;
         Assert.Equal(switchedAt, await LastSeenAsync(home.Id, alice.UserId));
+        await Task.Delay(300);
+        Assert.DoesNotContain(Drain(aliceInbox), e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId);
         await aliceHub.InvokeAsync(HubContract.Publish, Envelope.Create(MessageTypes.PresenceUpdate, office.Id, working));
         await NextAsync(bobInbox, e => e.Type == MessageTypes.PresenceUpdate && e.SenderId == alice.UserId && e.RoomId == office.Id);
         await aliceHub.DisposeAsync();
