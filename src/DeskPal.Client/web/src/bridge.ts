@@ -218,6 +218,8 @@ export interface PanelState {
   local: boolean;
   /** 用过「不登录使用」后第一次登录此账号：并入询问的正文（宿主算好数量和账号名称），页面在其他对话框之前弹一次。其他时候为 null。 */
   localMerge: string | null;
+  /** 宿主还在统计本机记录、并入询问可能随后出现：页面先不弹其他对话框，等它变为 false。 */
+  localMergeCounting: boolean;
 }
 
 export type Language = "system" | "zh-CN" | "en";

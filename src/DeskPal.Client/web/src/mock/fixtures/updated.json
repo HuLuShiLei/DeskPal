@@ -448,5 +448,6 @@
   ],
   "signupInvites": false,
   "local": false,
-  "localMerge": null
+  "localMerge": null,
+  "localMergeCounting": false
 }

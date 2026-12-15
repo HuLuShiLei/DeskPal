@@ -23,6 +23,7 @@ public sealed class LocalMergeService
     private readonly Lock _lock = new();
     private string? _question;
     private bool _answered;
+    private bool _counting;
 
     public LocalMergeService(
         AppSettings settings,
@@ -41,19 +42,27 @@ public sealed class LocalMergeService
         if (ShouldLook(settings))
         {
             // Counting the days reads the whole local database; not on the thread that builds the panel.
+            _counting = true;
             _ = Task.Run(() =>
             {
-                var question = Look();
-                lock (_lock)
+                string? question = null;
+                try
                 {
-                    if (!_answered)
-                    {
-                        _question = question;
-                    }
+                    question = Look();
                 }
-
-                if (question is not null)
+                finally
                 {
+                    lock (_lock)
+                    {
+                        if (!_answered)
+                        {
+                            _question = question;
+                        }
+
+                        _counting = false;
+                    }
+
+                    // Also when there is nothing to ask: the page waits for this before its other dialogs.
                     Changed?.Invoke();
                 }
             });
@@ -71,6 +80,18 @@ public sealed class LocalMergeService
             lock (_lock)
             {
                 return _question;
+            }
+        }
+    }
+
+    /// <summary>Still counting the local records; the question may follow.</summary>
+    public bool Counting
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _counting;
             }
         }
     }

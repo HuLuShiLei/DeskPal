@@ -16,6 +16,9 @@ namespace DeskPal.Client.Core.Ui;
 /// The first time this account is used on a computer with records from local mode: the question whether to merge them,
 /// counts and account name included. The page asks once, before the other dialogs. null otherwise.
 /// </param>
+/// <param name="LocalMergeCounting">
+/// Still counting the local records for <see cref="LocalMerge"/>; the page holds its other dialogs until this is false.
+/// </param>
 /// <param name="Local">
 /// Using DeskPal without signing in (local mode, shown as 「未登录」): no server, no rooms. The page hides what only an account
 /// has and shows the sign-in card on the rooms page and in Settings; <see cref="Connection"/> is not shown.
@@ -38,7 +41,8 @@ public sealed record PanelState(
     IReadOnlyList<NoTitleItem>? NoTitleRules = null,
     bool SignupInvites = false,
     bool Local = false,
-    string? LocalMerge = null);
+    string? LocalMerge = null,
+    bool LocalMergeCounting = false);
 
 public sealed record ConnectionView(bool Connected, string Text);
 

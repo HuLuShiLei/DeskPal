@@ -104,6 +104,16 @@ public sealed class LocalMergeTests : IDisposable
         Assert.True(merge.Count().Empty);
         await Task.Delay(200);
         Assert.Null(merge.Question);
+        // Done counting, so the page shows its other dialogs.
+        Assert.False(merge.Counting);
+    }
+
+    [Fact]
+    public void The_page_holds_its_other_dialogs_while_the_records_are_counted()
+    {
+        Assert.True(PanelStateBuilder.Build(PanelSamples.Default() with { LocalMergeCounting = true }).LocalMergeCounting);
+        Assert.False(PanelStateBuilder.Build(PanelSamples.Default()).LocalMergeCounting);
+        Assert.False(PanelStateBuilder.Build(PanelSamples.Local() with { LocalMergeCounting = true }).LocalMergeCounting);
     }
 
     [Fact]

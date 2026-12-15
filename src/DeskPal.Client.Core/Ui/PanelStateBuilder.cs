@@ -71,6 +71,9 @@ public sealed record PanelInput
 
     /// <summary>The merge question for this account (<see cref="PanelState.LocalMerge"/>), or null.</summary>
     public string? LocalMerge { get; init; }
+
+    /// <summary>Still counting the local records (<see cref="PanelState.LocalMergeCounting"/>).</summary>
+    public bool LocalMergeCounting { get; init; }
 }
 
 public static class PanelStateBuilder
@@ -144,7 +147,8 @@ public static class PanelStateBuilder
             input.NoTitleRules.Select(r => new NoTitleItem(r.Kind, r.Pattern, NoTitleLabel(r))).ToList(),
             input.Settings.IsAdmin && input.SignupInvitesEnabled,
             input.LocalMode,
-            input.LocalMode ? null : input.LocalMerge);
+            input.LocalMode ? null : input.LocalMerge,
+            !input.LocalMode && input.LocalMergeCounting);
     }
 
     private static string NoTitleLabel(NoTitleRule rule) => UiLanguage.Format(rule.Kind switch

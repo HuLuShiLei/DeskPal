@@ -189,6 +189,7 @@ public sealed class PanelBridge
         SignupInvitesEnabled = _settings.SignupInvitesEnabled,
         LocalMode = _settings.LocalMode,
         LocalMerge = _merge?.Question,
+        LocalMergeCounting = _merge?.Counting ?? false,
     });
 
     /// <summary>Runs on the UI thread.</summary>

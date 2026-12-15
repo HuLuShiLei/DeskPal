@@ -429,5 +429,6 @@
   ],
   "signupInvites": true,
   "local": false,
-  "localMerge": "This computer has records from using DeskPal without signing in:\n· Usage stats: 12 days\n· Categories: 8\n· No-title rules: 2\n\nIf merged, they also appear under the account \"Alice\". Whether they upload follows this account's sync settings. The signed-out records are kept and stay available after you sign out.\n\nYou'll be asked once for this account. To merge later, export them while signed out and import them after signing in."
+  "localMerge": "This computer has records from using DeskPal without signing in:\n· Usage stats: 12 days\n· Categories: 8\n· No-title rules: 2\n\nIf merged, they also appear under the account \"Alice\". Whether they upload follows this account's sync settings. The signed-out records are kept and stay available after you sign out.\n\nYou'll be asked once for this account. To merge later, export them while signed out and import them after signing in.",
+  "localMergeCounting": false
 }

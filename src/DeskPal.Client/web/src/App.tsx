@@ -121,6 +121,8 @@ export function App({ bridge }: { bridge: Bridge }) {
 
   useEffect(() => {
     if (!state || queueBusy.current) return;
+    // 并入询问排在最前：宿主还在统计本机记录时先不弹别的。
+    if (state.localMergeCounting && !askedMerge.current) return;
     let next: (() => Promise<unknown>) | null = null;
     if (state.localMerge && !askedMerge.current) {
       askedMerge.current = true;
