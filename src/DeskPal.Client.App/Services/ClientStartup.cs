@@ -44,7 +44,7 @@ public static class ClientStartup
         s.AddSingleton<FolderSyncService>();
         s.AddSingleton<PersonalRules>();
         s.AddSingleton<PersonalDataService>();
-        s.AddSingleton<BuiltinRuleCache>();
+        s.AddSingleton(_ => new BuiltinRuleCache(bundled: BuiltinRuleCache.ReadBundled()));
         s.AddSingleton<HubService>();
         s.AddSingleton<RoomState>();
         s.AddSingleton<PresenceCoordinator>();
@@ -299,7 +299,8 @@ public static class ClientStartup
         {
             // A cache saved before the rules had folders asks for everything again.
             var response = await services.GetRequiredService<ApiClient>().GetBuiltinRulesAsync(cached.Folders is null ? 0 : cached.Version);
-            if (response.Rules is not null)
+            // An older server (or one not updated yet) can carry an older library than the one built into the client.
+            if (response.Rules is not null && response.Version >= cached.Version)
             {
                 cache.Save(new RuleSetDto(response.Version, response.Rules, response.Folders));
                 var classifier = services.GetRequiredService<LayeredClassifier>();
