@@ -93,6 +93,27 @@ C# 生成的放 `Strings.resx` / `Strings.en.resx`，页面自己的放 `web/src
 
 注意中文模板是「{0}前在线」，`{0}` 和「前」之间不加空格（「3 小时前在线」）。不使用 `Duration_HoursMinutes`、`Duration_UnderMinute`。
 
+## 顺带修改（走查发现，用户 2026-12-15 要求在本 issue 一并修）
+
+和离线时长无关，在本 issue 分支上一起做，单独一个提交。
+
+### 房间页「隐私设置」顶部说明
+
+- 现在：节顶部 `.card-note` 连写四句（`privacy.note` + `privacy.redacted`）。
+- 改为：`.card-note` 只保留前两句；后两句放进节标题「隐私设置」旁的「?」（`Hint`），写法同首页「房间成员」标题：`<Section title={<>{t("privacy.title")}<Hint text={t("privacy.noteHint")} /></>} label={t("privacy.title")}>`。
+- 旧键 `privacy.note`、`privacy.redacted` 不再使用，可删除。
+
+| 位置 | 键（建议） | 中文 | English |
+|---|---|---|---|
+| 「隐私设置」节顶部说明 | `privacy.noteShort` | 设置房间「{name}」的成员可以看到的内容。仅对本房间生效，修改后立即生效。 | What members of "{name}" can see. This room only. Changes apply immediately. |
+| 「隐私设置」标题旁「?」 | `privacy.noteHint` | 公开的使用统计也按此级别显示。标题中的 IP 地址、手机号等信息会自动去掉。 | Shared stats use the same levels. IP addresses, phone numbers, and similar details are removed from titles. |
+
+### 设置页「退出登录」
+
+- 按钮：`class="subtle danger"` 改为普通按钮（不加 class），和下方「登录密码」行的「修改」同一种样式。位置、文字不变。
+- 确认对话框：去掉 `danger: true`，确认按钮用普通主按钮样式；标题、正文、按钮文字不变。理由：退出登录随时可以重新登录，不是删除或不可逆操作，红色只留给「注销」这类操作（设计规范「颜色」）。
+- 「注销账号」的「注销」保持危险色，不改。
+
 ## 任务走查基线
 
 | 任务 | 步数 |
