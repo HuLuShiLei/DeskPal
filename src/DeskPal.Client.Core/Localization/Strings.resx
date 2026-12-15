@@ -496,7 +496,7 @@
     <value>此地址不是 DeskPal 服务器。请检查服务器地址。</value>
   </data>
   <data name="Login_ServerRedirected" xml:space="preserve">
-    <value>此地址会跳转到其他地址。请检查协议（http:// 或 https://）和服务器地址。</value>
+    <value>此服务器要求改用其他地址。请检查协议（http:// 或 https://）和服务器地址。</value>
   </data>
   <data name="Login_DisplayNameRequired" xml:space="preserve">
     <value>注册需要填写显示名称</value>

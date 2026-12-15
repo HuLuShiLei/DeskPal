@@ -496,7 +496,7 @@
     <value>This address isn't a DeskPal server. Check the address.</value>
   </data>
   <data name="Login_ServerRedirected" xml:space="preserve">
-    <value>This address redirects somewhere else. Check the protocol (http:// or https://) and the server address.</value>
+    <value>This server redirects to a different address. Check the protocol (http:// or https://) and the server address.</value>
   </data>
   <data name="Login_DisplayNameRequired" xml:space="preserve">
     <value>Enter a display name to create an account</value>

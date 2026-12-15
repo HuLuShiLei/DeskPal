@@ -127,8 +127,8 @@ export function createMockTransport(params: URLSearchParams): Transport {
     if (url.includes("notdeskpal")) return L("此地址不是 DeskPal 服务器。请检查服务器地址。", "This address isn't a DeskPal server. Check the address.");
     if (url.includes("redirect"))
       return L(
-        "此地址会跳转到其他地址。请检查协议（http:// 或 https://）和服务器地址。",
-        "This address redirects somewhere else. Check the protocol (http:// or https://) and the server address.",
+        "此服务器要求改用其他地址。请检查协议（http:// 或 https://）和服务器地址。",
+        "This server redirects to a different address. Check the protocol (http:// or https://) and the server address.",
       );
     return null;
   };

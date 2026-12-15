@@ -198,7 +198,7 @@ macOS 官方插件（`official:macos`）见下文「macOS 客户端」，Linux �
 
 - 只在登录页改，没有内置默认值：全新安装时登录页地址为空、必填；老版本升级保留 `settings.json` 里的 `serverUrl`，已登录的直接进面板。已登录时设置页「账号」只读显示，换服务器要先退出登录。只记一个地址，不做历史列表。
 - 规范化（`ServerAddress.Normalize`，Client.Core）：去掉首尾空格和末尾 `/`；没写协议补 `https://`；只接受 `http`、`https`，允许端口和路径前缀，不接受用户名密码、查询串和 `#`。显示形式（`ServerAddress.Shown`）去掉 `https://`，`http://` 和路径前缀保留，由 C# 算好传给页面（登录页的 `login` 消息、`SettingsView.Server`/`ServerShown`）。
-- 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」；3xx 报「此地址会跳转到其他地址」，探测不跟随跳转（跟随的话会存下原地址，之后登录的 POST 遇到 301、302 会被改成 GET）。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。
+- 登录或注册前（`ClientStartup.UseServerAsync`）：为空、格式不对时不发请求直接报错；否则请求 `GET /api/server-info`（5 秒超时）。连接失败、超时、5xx 报「无法连接此服务器」；4xx、不是 JSON、`product` 不是 `DeskPal` 报「此地址不是 DeskPal 服务器」；3xx 报「此服务器要求改用其他地址」，探测不跟随重定向（跟随的话会存下原地址，之后登录的 POST 遇到 301、302 会被改成 GET）。失败时不改已保存的地址；成功后先保存 `serverUrl`，再登录或注册（之后登录失败地址也已保存）。
 - 不同服务器的账号数据天然分开：使用统计、个人数据都按 Server 发的 `UserId` 存放。退出登录会重启客户端，Hub 和接口都用新地址。
 
 在浏览器里调试：`cd src/DeskPal.Client/web; npm run dev`，打开 `http://localhost:5190/`。没有 `chrome.webview` 时页面用模拟宿主，参数 `?mock=default|no-room|guest` 切换样例，`?lang=en` 用英文样例，`stats.query` 返回 `fixtures/stats.json` 里的样例（只有「今天」所在的日、周、月），`stats.app` 返回 `fixtures/stats-apps.json`，`?sync=on|pin|error|folder|unavailable` 让统计页的同步处于已开启、待输入 PIN 码、上传失败、同步文件夹已开启、文件夹无法访问，`?existing` 让选择的文件夹里已有其他电脑的同步数据，`?fail` 让所有命令失败，`?page=login` 打开登录页（默认没有已保存地址；`&server=saved|http|long` 换成已保存的 https 地址、局域网 http 地址、很长的地址，设置页同样生效；提交的地址为空、含 `ftp://`、含 `unreachable`、含 `notdeskpal`、含 `redirect` 分别返回对应报错），发出的命令记录在 `window.__sent`。Debug 版客户端设置环境变量 `DESKPAL_UI_URL=http://localhost:5190/` 可以直接加载开发服务器。
