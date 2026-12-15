@@ -74,6 +74,13 @@ public sealed class RoomMember
     public DateTimeOffset JoinedAt { get; set; }
     public string? PrivacyProfileJson { get; set; }
 
+    /// <summary>
+    /// Last time this member was in the room: written when the member first publishes to it on a connection and when
+    /// the member leaves it (switches room, chooses no room, disconnects). Members see it as how long ago this member
+    /// was in the room. null until the member enters the room; deleted with the membership.
+    /// </summary>
+    public DateTimeOffset? LastSeenAt { get; set; }
+
     public Room? Room { get; set; }
     public User? User { get; set; }
 }
@@ -93,6 +100,13 @@ public sealed class RoomBlock
     public Guid BlockerId { get; set; }
     public Guid BlockedId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>
+    /// The blocker's last time in the room as the blocked member keeps seeing it, fixed when blocking: the block time
+    /// when the blocker was in the room, else the blocker's <see cref="RoomMember.LastSeenAt"/>. null when there was
+    /// none. It never moves afterwards, so the blocked member cannot tell the blocker is still around.
+    /// </summary>
+    public DateTimeOffset? BlockerLastSeenAt { get; set; }
 }
 
 /// <summary>One per room, created with the room. Valid until the owner generates a new one or the room is dissolved.</summary>

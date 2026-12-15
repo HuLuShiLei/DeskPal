@@ -120,6 +120,9 @@ namespace DeskPal.Server.Data.Migrations
                     b.Property<Guid>("BlockedId")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("BlockerLastSeenAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -170,6 +173,9 @@ namespace DeskPal.Server.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PrivacyProfileJson")
