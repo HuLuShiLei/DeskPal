@@ -1,6 +1,6 @@
 ---
 name: deskpal-add-signal
-description: 给 DeskPal 客户端新增一种活动信号或采集器（例如摄像头占用、键盘输入次数、电源状态），从 ActivitySignal、插件能力、官方插件里的采集器、ActivitySnapshot、PresenceResolver 一直到测试。用户要让状态判断多参考一种系统信息，或者游戏模块需要新的输入数据时使用。
+description: 给 DeskPal 客户端新增一种活动信号或采集器（例如摄像头占用、键盘输入次数、电源状态），从 ActivitySignal、插件能力、官方插件里的采集器、ActivitySnapshot、PresenceResolver 一直到测试。用户要让状态判断多参考一种系统信息，或者别的模块需要新的输入数据时使用。
 ---
 
 # 新增活动信号
@@ -36,7 +36,7 @@ public CameraSignal Camera { get; init; } = new(false, null);
 CameraSignal c => this with { Camera = c },
 ```
 
-只给游戏模块用的高频信号（例如输入次数）**不要并入快照**。游戏模块自己 `bus.Subscribe()`（订阅 `ActivityBus`，拿到的是宿主采用后的信号），否则每次输入都会让状态重新计算一遍。
+只给某一个模块用的高频信号（例如输入次数）**不要并入快照**。那个模块自己 `bus.Subscribe()`（订阅 `ActivityBus`，拿到的是宿主采用后的信号），否则每次输入都会让状态重新计算一遍。
 
 ## 4. 采集器（各平台官方插件）
 

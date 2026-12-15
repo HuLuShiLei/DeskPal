@@ -1,6 +1,6 @@
 # DeskPal
 
-Windows、macOS 和 Linux 状态共享客户端：同一个房间的成员实时看到对方在工作、聊天还是放松（以及在看什么、玩什么）。不截图，只采集前台应用、浏览器域名、空闲、锁屏、媒体播放这几类信号，在本机分类、按该房间的隐私设置过滤后，再通过 SignalR 推送。可以加入多个房间，同一时间最多进入一个；设计按后续游戏化预留了扩展点。
+Windows、macOS 和 Linux 状态共享客户端：同一个房间的成员实时看到对方在工作、聊天还是放松（以及在看什么、玩什么）。不截图，只采集前台应用、浏览器域名、空闲、锁屏、媒体播放这几类信号，在本机分类、按该房间的隐私设置过滤后，再通过 SignalR 推送。可以加入多个房间，同一时间最多进入一个。
 
 对用户用中文。页面和会显示在页面上的错误信息写「房间」，不写 Room；代码、协议字段和类型名仍用 Room。Presence、Envelope 保持英文。界面有简体中文和英文两套文案，都在客户端，新增文案两种语言都要写；Server 只返回错误码（`ApiErrorCodes`）。
 
@@ -78,7 +78,7 @@ dotnet ef migrations add <Name> --project src/DeskPal.Server --output-dir Data/M
 
 ## 硬约束
 
-1. **不截图、不装键盘钩子、不注入、不提权。** 客户端以普通用户权限运行。后期游戏化如果要统计按键，只能用 Raw Input 计次数，不读按键内容。macOS 只申请「辅助功能」，不申请「屏幕录制」和「输入监控」。
+1. **不截图、不装键盘钩子、不注入、不提权。** 客户端以普通用户权限运行。以后如果要统计按键，只能用 Raw Input 计次数，不读按键内容。macOS 只申请「辅助功能」，不申请「屏幕录制」和「输入监控」。
 2. **原始窗口标题和媒体标题不离开本机**，除非该房间成员把对应类别的隐私级别设为“显示详情”。上报前必须经过 `PrivacyFilter.Apply`。
 3. **Server 只按 `Envelope.Type`、`RoomId` 和 `To` 路由，不解析 `Payload`。** 这是为端到端加密（`Enc` 字段）留的口子，`stats.response` 已经是密文。Server 自己生成的消息（离线、房间事件）例外。
 4. **成员的最新状态只存在 Server 内存里**（`PresenceStore`），不写数据库。个人分类、不记录标题、暂离时长和偏好设置只在用户开启「同步到账号」后上传，关闭时 Server 立即删除；使用统计只在开启「同步到服务器」后上传密文。新增要存到 Server 的数据前，先对照 `docs/architecture.md` 的「数据模型」「个人数据」，涉及用户数据的口径要问用户。
@@ -94,7 +94,7 @@ dotnet ef migrations add <Name> --project src/DeskPal.Server --output-dir Data/M
 | skill | 什么时候用 |
 |---|---|
 | `deskpal-e2e-check` | 启动 Server 和模拟成员做端到端自检，再按平台跑真实客户端 |
-| `deskpal-add-message-type` | 新增一种实时消息（例如摸鱼同步提醒、游戏事件） |
+| `deskpal-add-message-type` | 新增一种实时消息（例如摸鱼同步提醒） |
 | `deskpal-add-signal` | 新增一种采集信号或采集器 |
 | `deskpal-db-change` | 新增实体、字段，生成 EF Core 迁移 |
 | `deskpal-builtin-rules` | 增删改内置分类规则库 |

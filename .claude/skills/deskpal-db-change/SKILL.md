@@ -9,7 +9,7 @@ description: 修改 DeskPal Server 的 SQLite 数据库结构：改 Entity、DbC
 
 | 数据 | 放在哪里 |
 |---|---|
-| 账号、Room、成员关系、邀请码、规则、以后的游戏进度 | 数据库 |
+| 账号、Room、成员关系、邀请码、规则 | 数据库 |
 | 实时状态、连接、在线情况 | 内存（`PresenceStore`、`ConnectionRegistry`），**不写入数据库** |
 | 活动历史（以后的时间线功能） | 留在客户端本地，Server 不保存 |
 

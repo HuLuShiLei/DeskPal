@@ -38,7 +38,7 @@
 
 第二期再加一层：客户端把未命中的进程名和域名（只有名字，不含标题）上报到服务器的待归类队列，由服务器批量自动归类（可选接入 LLM）或者由开发者人工审核后，合入内置规则库。
 
-## 四、整体架构（为 Room 和游戏化留扩展点）
+## 四、整体架构（为 Room 留扩展点）
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,6 @@ flowchart LR
     Collectors["采集器"] --> Bus["进程内事件总线 Channel"]
     Bus --> Classifier["分层分类器"]
     Classifier --> Privacy["按 Room 隐私过滤"]
-    Bus -.->|"后期接入"| GameModule["游戏模块"]
   end
   Privacy -->|"SignalR WSS"| Hub["PresenceHub"]
   subgraph server [ASP.NET Core]
@@ -61,9 +60,9 @@ flowchart LR
 - **数据模型按 Room 设计，不按“一对”设计**：`User`、`Room(Id, Name, OwnerId, MaxMembers, CreatedAt)`、`RoomInvite(RoomId, Code, CreatedBy, ExpiresAt)`、`RoomMember(RoomId, UserId, Role, JoinedAt, PrivacyProfile)`。原型阶段把 `MaxMembers` 固定为 2，界面上只显示一个人。后续放开上限即可变成多人 Room，一个用户也可以加入多个 Room。
 - **隐私按 Room 配置**：同一个人在伴侣 Room 里可以显示详情，在同事 Room 里只显示“忙 / 摸鱼”。`PrivacyFilter` 的输入参数是 RoomMember 的配置，而不是全局设置。
 - **SignalR 使用 Group**：每个 Room 对应一个 Group `room:{id}`，服务器只向同一 Group 内的成员广播。
-- **统一的消息信封**：`{ type, v, roomId, senderId, ts, enc, payload }`。`type` 取值如 `presence.update`、`interaction.poke`、`room.memberJoined`。客户端忽略不认识的 `type`，以后增加 `game.*` 类消息时，旧客户端不会报错。
-- **采集和消费解耦**：采集器只负责往事件总线发布 `ActivitySample`，分类器是总线的一个订阅者。以后做类似 Steam 上 Bongo Cat 那种“打字攒道具”的玩法，新增一个游戏模块订阅同一条总线即可。按键计数届时用 Raw Input（只计次数，不读内容），原型阶段不实现。
-- **服务器按功能模块分目录**（Rooms / Presence / Rules / Auth），后期新增 Game 模块时不用改动现有模块。
+- **统一的消息信封**：`{ type, v, roomId, senderId, ts, enc, payload }`。`type` 取值如 `presence.update`、`interaction.poke`、`room.memberJoined`。客户端忽略不认识的 `type`，以后增加新类型的消息时，旧客户端不会报错。
+- **采集和消费解耦**：采集器只负责往事件总线发布 `ActivitySample`，分类器是总线的一个订阅者。以后要增加别的消费方，新增一个模块订阅同一条总线即可。如果要统计按键，用 Raw Input（只计次数，不读内容），原型阶段不实现。
+- **服务器按功能模块分目录**（Rooms / Presence / Rules / Auth），后期新增模块时不用改动现有模块。
 
 ## 五、原型功能范围
 
@@ -133,7 +132,6 @@ DeskPal.sln
 - 公司网络普遍封 UDP、使用对称 NAT，打洞成功率低，最后还是要靠 TURN 中继服务器转发，等于又回到了服务器中转。
 - 双方必须同时在线，无法保留离线消息、最新状态和时间轴；手机 PWA 也不方便接入。
 - 多人 Room 是网状连接，N 个人需要 N(N-1)/2 条连接，人一多就容易有成员连不上。
-- 游戏化以后的排行榜、道具、防作弊都需要权威服务器。
 - 状态消息每条只有几百字节、几十秒一条，服务器带宽成本很低，用 P2P 省不了多少钱。
 
 服务器集中式的隐私风险和应对：
