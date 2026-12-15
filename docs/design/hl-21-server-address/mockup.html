@@ -17,7 +17,7 @@
   /* ---- 新增样式（照抄进 styles.css） ---- */
 
   /* 登录页：有已保存地址时收起的服务器一行，位置在「登录 / 注册」切换下面、用户名上面 */
-  .login-server { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: 12px; color: var(--muted); }
+  .login-server { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; font-size: 12px; color: var(--muted); }
   .login-server-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .login-server button { min-height: 24px; padding: 2px 8px; font-size: 12px; }
 
@@ -40,6 +40,9 @@
   .address-input select:focus-visible { outline: none; background: var(--hover); }
   .address-input input:not([type=checkbox]):not([type=radio]) { flex: 1; padding: 4px 10px 4px 8px; }
   .address-input input:not([type=checkbox]):not([type=radio]):focus { border-bottom: none; padding-bottom: 4px; }
+  /* 全局焦点框画在整个外框上：画在主机输入框上会被 overflow: hidden 裁掉，只剩竖线（HL-21 走查采用开发的写法） */
+  .address-input input:focus-visible { outline: none; }
+  .address-input:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
 
   /* 设置页：服务器地址和 .folder-path 一样单行省略 */
   .setting-desc .server-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
