@@ -92,7 +92,6 @@ export function SettingsPage({ state }: { state: PanelState }) {
       title: t("settings.logout"),
       message: t("settings.logoutMessage"),
       okText: t("settings.logout"),
-      danger: true,
     });
     if (answer.ok) await run({ type: "auth.logout" });
   };
@@ -127,7 +126,7 @@ export function SettingsPage({ state }: { state: PanelState }) {
             </p>
             <p class="sub">{s.userName}</p>
           </div>
-          <button class="subtle danger" onClick={logout}>
+          <button onClick={logout}>
             {t("settings.logout")}
           </button>
         </div>
