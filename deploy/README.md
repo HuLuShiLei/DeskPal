@@ -1,6 +1,6 @@
 # 部署 DeskPal Server
 
-镜像由 GitHub Actions（`.github/workflows/docker.yml`）在推送默认分支时构建，推到 `ghcr.io/hulushilei/deskpal-server:latest`。HTTPS 由已有的 Traefik 终结，DeskPal 容器只提供 HTTP。
+镜像由 GitHub Actions（`.github/workflows/docker.yml`）在推送默认分支时先跑测试、通过后构建，推到 `ghcr.io/hulushilei/deskpal-server:latest`。HTTPS 由已有的 Traefik 终结，DeskPal 容器只提供 HTTP。
 
 ## 1. Portainer Stack
 
@@ -49,7 +49,7 @@ SQLite 数据库在 Docker 卷 `deskpal-data` 里（容器内 `/data/deskpal.db`
 
 Portainer 已升级到 Business Edition。Traefik 的 `traefik-portainer-webhook.yml` 只在 36443 上公开带 token 的 webhook 路径，Portainer 界面仍只在 443 上对内网开放。
 
-GitHub Actions 在 main 的镜像推送成功后，POST 仓库 secret `PORTAINER_WEBHOOK_URL`，并带上 `tag=sha-<本次提交号>`。secret 本身是带 `:36443` 的 webhook 地址，不进仓库。Portainer 把 Stack 里的镜像改成这个不可变标签再拉取、重建。工作流接着请求 `/health`，直到返回的 `revision` 等于本次提交号，最多等 5 分钟。只返回 200 不算成功。更新过程中客户端会短暂断开，连上后会自动重试。
+GitHub Actions 在 main 的镜像推送成功后，POST 仓库 secret `PORTAINER_WEBHOOK_URL`，并带上 `tag=sha-<本次提交号>`。secret 本身是带 `:36443` 的 webhook 地址，不进仓库。Portainer 把 Stack 里的镜像改成这个不可变标签再拉取、重建。工作流接着请求 `/health`，直到返回的 `revision` 等于本次提交号，最多等 5 分钟。只返回 200 不算成功。测试没通过时不构建也不部署，生产保持上一个版本。连续推送时各次运行排队，一次只部署一个。更新过程中客户端会短暂断开，连上后会自动重试。
 
 如果 Stack 里还有上一版的 Watchtower，用现在的 `stack.yml` 更新一次 Stack，把它去掉。`DESKPAL_JWT_KEY` 保持不动。
 

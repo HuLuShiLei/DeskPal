@@ -5,13 +5,26 @@ name: CI
 # vX.Y.Z-dev.N 是本流程创建的测试版标签，不再重复触发。
 # N 只在同一个 X.Y.Z 里递增；打出新的正式版标签后，下一个测试版从 dev.1 重新计。
 # macOS 客户端（mac 任务）和 Windows 版同一个版本号，发布到同一个 Release，按芯片分 osx-arm64、osx-x64 两个通道。
-# 在其他分支上手动运行（workflow_dispatch）时只编译打包，不发布，安装包在本次运行的 Artifacts 里下载。
+# 不发布的运行有三种：PR、手动运行（workflow_dispatch）、main 上只改了本文件而没改客户端。
+#   Windows 只编译出发布目录，不打安装包，也不上传；macOS、Linux 打出安装包，在本次运行的 Artifacts 里下载。
+# PR 另有两点不同：
+#   只在改了客户端相关路径或本文件时才跑客户端任务，路径和 main 上决定发不发测试版用的是同一份。
+#   默认不跑 mac 任务（macOS runner 经常排不上），改由 test 任务在 Linux 上用 tools/MacCheck 检查能否编译。
+#   PR 改了 src/DeskPal.Client.Mac/ 下 .cs、.md 以外的文件（工程文件、plist、资源）时 MacCheck 查不到，仍跑 mac 任务。
+#   改了本文件里的 mac 任务，要在分支上手动运行一次：gh workflow run ci.yml --ref <分支>。
 on:
   push:
     branches: [main, master]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+
+# 同一个 PR 有新推送时取消还在跑的旧运行。
+# 其他运行（main、标签、手动）各自一组，不取消也不排队：同组排队时 GitHub 只保留最新的一个，
+# 中间那次推送的测试版就发不出来了。
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -27,6 +40,13 @@ jobs:
       - name: 测试
         run: dotnet test tests/DeskPal.Tests --nologo
 
+      # PR 上默认不跑 mac 任务，客户端任务也可能按路径跳过，这里保证 macOS、Linux 客户端至少能编译。
+      - name: 检查 macOS、Linux 客户端能否编译
+        if: github.event_name == 'pull_request'
+        run: |
+          dotnet build tools/MacCheck --nologo
+          dotnet build src/DeskPal.Client.Linux -p:SkipWebBuild=true --nologo
+
   changes:
     needs: test
     runs-on: ubuntu-latest
@@ -34,6 +54,7 @@ jobs:
       contents: write
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
+      mac: ${{ steps.mode.outputs.mac }}
       version: ${{ steps.version.outputs.version }}
       channel: ${{ steps.version.outputs.channel }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -47,10 +68,14 @@ jobs:
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
-          function Set-Mode([string] $value) {
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "mode=$value`n")
+          # mode：stable 正式版，beta 测试版，build 只编译打包不发布，skip 不跑客户端任务。
+          # mac：是否跑 mac 任务，只有 PR 上会是 false。
+          function Set-Mode([string] $value, [string] $mac = 'true') {
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "mode=$value`nmac=$mac`n")
+            "mode=$value mac=$mac"
           }
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -or $env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+          $isPr = $env:GITHUB_EVENT_NAME -eq 'pull_request'
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
             Set-Mode 'build'
             exit 0
           }
@@ -58,15 +83,24 @@ jobs:
             Set-Mode 'stable'
             exit 0
           }
-          $before = '${{ github.event.before }}'
-          if ([string]::IsNullOrWhiteSpace($before) -or $before -match '^0+$') {
-            Set-Mode 'beta'
-            exit 0
-          }
-          $files = @(git diff --name-only $before $env:GITHUB_SHA)
-          if ($LASTEXITCODE -ne 0) {
-            Set-Mode 'beta'
-            exit 0
+          if ($isPr) {
+            # 和目标分支比较，得到的是整个 PR 的改动，不是最后一次推送的改动。
+            $files = @(git diff --name-only "origin/$env:GITHUB_BASE_REF...HEAD")
+            if ($LASTEXITCODE -ne 0) {
+              Set-Mode 'build'
+              exit 0
+            }
+          } else {
+            $before = '${{ github.event.before }}'
+            if ([string]::IsNullOrWhiteSpace($before) -or $before -match '^0+$') {
+              Set-Mode 'beta'
+              exit 0
+            }
+            $files = @(git diff --name-only $before $env:GITHUB_SHA)
+            if ($LASTEXITCODE -ne 0) {
+              Set-Mode 'beta'
+              exit 0
+            }
           }
           $prefixes = @(
             'src/DeskPal.Client/',
@@ -76,8 +110,7 @@ jobs:
             'src/DeskPal.Client.Core/',
             'src/DeskPal.Shared/',
             'installer/',
-            'CHANGELOG.md',
-            '.github/workflows/ci.yml'
+            'CHANGELOG.md'
           )
           $changed = $false
           foreach ($file in $files) {
@@ -85,10 +118,19 @@ jobs:
               if ($file.StartsWith($prefix)) { $changed = $true }
             }
           }
+          # 只改了本文件：编译打包一遍确认流程没坏，不为此发一个内容没变的测试版。
+          $workflowChanged = $files -contains '.github/workflows/ci.yml'
+          if ($isPr) {
+            # MacCheck 只编译 .cs，工程文件、plist、资源的改动要在真 mac 上才看得出来。
+            $macOnly = @($files | Where-Object { $_.StartsWith('src/DeskPal.Client.Mac/') -and $_ -notmatch '\.(cs|md)$' })
+            $mac = if ($macOnly.Count -gt 0) { 'true' } else { 'false' }
+            Set-Mode $(if ($changed -or $workflowChanged) { 'build' } else { 'skip' }) $mac
+            exit 0
+          }
           if ($changed -and $files -notcontains 'CHANGELOG.md') {
             Write-Host "::warning::这次推送改了客户端，但没有更新 CHANGELOG.md。用户更新后看不到这次的改动。"
           }
-          Set-Mode $(if ($changed) { 'beta' } else { 'skip' })
+          Set-Mode $(if ($changed) { 'beta' } elseif ($workflowChanged) { 'build' } else { 'skip' })
 
       - name: 计算版本
         id: version
@@ -150,7 +192,7 @@ jobs:
             $channel = 'beta'
             $pre = 'true'
           } else {
-            # Velopack 打包要求版本号不低于 0.0.1（mac 任务在 PR 和手动运行时也打包）。
+            # Velopack 打包要求版本号不低于 0.0.1（不发布时 mac、linux 任务也打包）。
             $version = '0.0.1-ci'
           }
           if ($mode -eq 'stable' -or $mode -eq 'beta') {
@@ -286,7 +328,7 @@ jobs:
   #   MAC_SIGN_APP_IDENTITY、MAC_SIGN_INSTALL_IDENTITY（证书全名）、MAC_NOTARY_APPLE_ID、MAC_NOTARY_PASSWORD（App 专用密码）、MAC_NOTARY_TEAM_ID。
   mac:
     needs: [test, changes, client]
-    if: always() && needs.test.result == 'success' && needs.changes.result == 'success' && needs.changes.outputs.mode != 'skip' && (needs.client.result == 'success' || needs.changes.outputs.mode == 'build')
+    if: always() && needs.test.result == 'success' && needs.changes.result == 'success' && needs.changes.outputs.mode != 'skip' && needs.changes.outputs.mac == 'true' && (needs.client.result == 'success' || needs.changes.outputs.mode == 'build')
     runs-on: macos-15
     permissions:
       contents: write
@@ -444,7 +486,7 @@ jobs:
           path: DeskPal-*-osx-*-Setup.pkg
 
   linux:
-    # mac 排在前面只是为了不同时改 Release 说明；它失败与否不影响这个任务。
+    # mac 排在前面只是为了不同时改 Release 说明；它失败、被跳过都不影响这个任务。
     needs: [test, changes, client, mac]
     if: always() && needs.test.result == 'success' && needs.changes.result == 'success' && needs.changes.outputs.mode != 'skip' && (needs.client.result == 'success' || needs.changes.outputs.mode == 'build')
     # 在较旧的 Ubuntu 上编译：.NET 自带运行时，GTK4 和 WebKitGTK 6.0 用的是用户系统里的库，不打进安装包。

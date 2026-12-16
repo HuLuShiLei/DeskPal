@@ -77,6 +77,14 @@ dotnet ef migrations add <Name> --project src/DeskPal.Server --output-dir Data/M
 - 端到端会动到用户自己的环境：客户端是单实例的，默认连生产 Server，用户自己的 DeskPal 在运行时测试客户端起不来。跑真实客户端前先请用户从托盘或菜单栏退出，用户确认后再跑（细节见 `deskpal-e2e-check`）。只起 Server 和模拟成员的那部分不用问。
 - 只改界面：`npm run dev` 的模拟数据检查，见 `src/DeskPal.Client/web/AGENTS.md`。
 
+## CI
+
+- PR 上固定跑 `test`：全量测试，加 `tools/MacCheck` 和 Linux 客户端的编译检查。改了客户端相关路径或 `ci.yml` 时再跑 Windows、Linux 的编译打包；只改文档、Server、测试的 PR 不跑。路径清单在 `ci.yml` 的 `changes` 任务里，按整个 PR 的改动判断，不是按最后一次推送。
+- PR 默认不跑 macOS 任务：GitHub 的 macOS runner 经常排不上，等 15 分钟后失败。只有改了 `src/DeskPal.Client.Mac/` 下 `.cs`、`.md` 以外的文件（工程文件、plist、资源）才跑。改了 `ci.yml` 的 `mac` 任务时在分支上手动跑一次：`gh workflow run ci.yml --ref <分支>`。macOS 的打包和签名问题要合并进 main 才暴露，合并后看 main 的 CI。
+- 同一个 PR 推了新提交，还在跑的旧运行会被取消，显示为 cancelled，不是失败。
+- 任务失败而原因不在代码时（macOS 任务报 `The job was not acquired by Runner`、偶发的不稳定测试），只重跑失败的任务：`gh run rerun <运行 id> --failed`，运行 id 用 `gh run list --branch <分支>` 查。不要为了重跑去推提交：每推一次整条链从头跑。main 上的运行同样先这样重跑。
+- main：`docker.yml` 自己跑一遍测试，通过才构建 Server 镜像并部署。`ci.yml` 在改了客户端路径或 `CHANGELOG.md` 时发测试版；只改了 `ci.yml` 时三个平台编译打包，不发布。
+
 ## 硬约束
 
 1. **不截图、不装键盘钩子、不注入、不提权。** 客户端以普通用户权限运行。以后如果要统计按键，只能用 Raw Input 计次数，不读按键内容。macOS 只申请「辅助功能」，不申请「屏幕录制」和「输入监控」。

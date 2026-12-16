@@ -3,14 +3,36 @@ name: 构建并推送镜像
 # 默认分支推送生成 latest；v* 标签同时生成版本镜像。
 # 目标仓库：ghcr.io/<owner>/deskpal-server。
 # latest 推送成功后，POST GitHub secret PORTAINER_WEBHOOK_URL，让 Portainer 拉取并重建容器。
+# 先跑测试，通过了才构建镜像：stack 用的是 latest，测试没过的提交不能变成 latest，更不能部署。
+# 测试在这里单独跑一遍，不等 ci.yml：那边要等客户端和 macOS 任务，macOS runner 排不上时会拖住甚至挡住部署。
 on:
   push:
     branches: [main, master]
     tags: ["v*"]
   workflow_dispatch:
 
+# 同一个分支或标签的运行一个一个来，不取消正在跑的；连续推送时排队的只保留最新的一个，中间的被取消。
+# 不排队的话各次运行并行构建，后推送的可能先部署完，生产最后停在较旧的提交上。
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  test:
+    name: 部署前测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 测试
+        run: dotnet test tests/DeskPal.Tests --nologo
+
   build:
+    needs: test
     runs-on: ubuntu-latest
 
     permissions:
@@ -67,6 +89,10 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    # 生产环境同一时间只部署一次：两次部署同时调 Portainer webhook 会返回 409。
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
       - name: 通知 Portainer 拉取镜像
         env:
