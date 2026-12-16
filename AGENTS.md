@@ -36,6 +36,7 @@ src/DeskPal.Client/       Windows 托盘程序（WPF + WebView2）：Collectors�
 src/DeskPal.Client.Mac/   macOS 菜单栏程序（net10.0-macos，AppKit + WKWebView）
 src/DeskPal.Client.Linux/ Linux 托盘程序（GTK 4 + WebKitGTK 6.0）；gnome-extension/、browser-extension/ 随包发布
 tools/MacCheck/           不在 Mac 上时检查 macOS 客户端能否编译
+tools/win-vm/             在 Linux 开发机上用 Windows 11 虚拟机跑真实的 Windows 客户端并经调试端口操作，见其中的 README.md
 plugin-examples/          插件代码示例，只作参考，不随程序发布
 tests/DeskPal.Tests/      xUnit：Client.Core 逻辑、Server 服务、PresenceHub 集成测试
 .github/workflows/        ci（测试 + 三个平台的安装包）、docker（Server 镜像）、rule-candidates（每天生成规则库 PR）
