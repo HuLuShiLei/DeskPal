@@ -1,0 +1,28 @@
+# DeskPal 的 Windows 11 测试虚拟机（dockur/windows，容器里用 QEMU/KVM）。
+# 端口只绑 127.0.0.1：docker 发布的端口会绕过 ufw。本机 3389 已被占用，RDP 改用 3390。
+services:
+  windows:
+    image: dockurr/windows
+    container_name: deskpal-win
+    environment:
+      VERSION: "11e"          # Windows 11 Enterprise 评估版，90 天
+      RAM_SIZE: "4G"
+      CPU_CORES: "4"
+      DISK_SIZE: "64G"
+      DISK_FMT: "qcow2"
+      USERNAME: "${WIN_USERNAME}"
+      PASSWORD: "${WIN_PASSWORD}"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - 127.0.0.1:8006:8006      # 网页控制台
+      - 127.0.0.1:3390:3389/tcp  # RDP
+      - 127.0.0.1:2222:22/tcp    # 虚拟机里的 OpenSSH
+    volumes:
+      - ./storage:/storage
+      - ./oem:/oem
+    restart: "no"
+    stop_grace_period: 2m

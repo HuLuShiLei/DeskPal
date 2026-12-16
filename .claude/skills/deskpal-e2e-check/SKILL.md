@@ -110,6 +110,8 @@ Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object
 
 改了采集就测采集。例如改了浏览器网站：打开 B 站，看“本机识别”是不是“正在浏览网页”，下面是域名和页面标题（Linux 要先装 DeskPal 浏览器扩展）。
 
+在 Linux 开发机上，Windows 客户端可以放进测试虚拟机里跑（`tools/win-vm/README.md`）：虚拟机里是全新的客户端，连的是本机 Server，不用请用户退出自己的 DeskPal，第 4 步的 `client-settings` 也不用做，改为在登录页用测试账号登录。窗口圆角和阴影、锁屏和媒体播放的采集在虚拟机里看不了，仍写进「需要人看的」。
+
 做不了 B 的平台，把要看的检查项写进交付的「需要人看的」，注明平台。
 
 ## 6. 清理并恢复
