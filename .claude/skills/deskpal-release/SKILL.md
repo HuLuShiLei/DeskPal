@@ -13,7 +13,8 @@ description: DeskPal 推送 main、写 CHANGELOG、打正式版标签和发版�
 2. 最上面一节是下一个正式版的版本号（例如 `## 0.1.2`），测试版的改动也写在这一节。发布正式版 `vX.Y.Z` 后，下一次推送先新开 `## X.Y.(Z+1)`。
 3. 每条下面缩进一行 `en:` 写英文。客户端更新后第一次打开面板时，按界面语言显示还没看过的条目；看过与否按中文比对，改了中文会再显示一次。
 4. CI 发布时检查最上面一节的版本号：正式版必须和标签一致，测试版不能低于自动算出的版本号，否则发布失败。改了客户端却没改 `CHANGELOG.md` 时只给警告。
-5. 是否发测试版只看这次推送（`before..after`）改没改客户端路径或 `CHANGELOG.md`。上一次推送的 CI 失败、没发出测试版时，只修测试的推送不会补发，手动运行 CI 也只打包不发布；修复时一并改动 `CHANGELOG.md`（开头的说明文字也行，不会显示给用户）。Server 镜像不看测试结果，推送 main 就会部署，此时客户端要尽快补发。（2026-12-15 HL-23 合并后测试失败，就是这样补发的。）
+5. 是否发测试版只看这次推送（`before..after`）改没改客户端路径或 `CHANGELOG.md`；只改了 `ci.yml` 时三个平台编译打包，不发布。上一次推送的 CI 失败、没发出测试版时，先看失败原因：不在代码（macOS runner 排不上、偶发的不稳定测试）就 `gh run rerun <运行 id> --failed` 重跑失败的任务，不用推提交。要改代码才能修好时，只修测试的推送不会补发，手动运行 CI 也只打包不发布；修复时一并改动 `CHANGELOG.md`（开头的说明文字也行，不会显示给用户）。（2026-12-15 HL-23 合并后测试失败，就是这样补发的。）
+6. Server 由 `docker.yml` 自己跑一遍测试，通过才构建镜像并部署，不等 `ci.yml`。两边各跑各的，偶发失败时可能一边过一边不过；Server 和客户端要一起发布，没发出来的那一边要尽快补上。
 
 ## 打正式版标签
 
@@ -36,5 +37,5 @@ description: DeskPal 推送 main、写 CHANGELOG、打正式版标签和发版�
 | Linux | `DeskPal-<版本>-linux-x64.AppImage` | `linux-x64`（`linux-x64-beta`） |
 
 - macOS 默认不签名；仓库变量 `MAC_SIGN=true` 并配好 `ci.yml` 里列出的 secret 后签名并公证。
-- 在其他分支手动运行 CI 只打包不发布，安装包在 Artifacts 里。
+- 在其他分支手动运行 CI 只打包不发布：macOS、Linux 的安装包在 Artifacts 里，Windows 只编译，不打安装包。
 - Server 镜像和部署流程见 `docs/architecture.md` 的「部署和发布」与 `deploy/README.md`。Portainer webhook 地址在 GitHub secret `PORTAINER_WEBHOOK_URL`，不进仓库。
