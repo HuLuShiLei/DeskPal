@@ -1,5 +1,5 @@
 {
-    "version": 10,
+    "version": 11,
     "folders": [
         {
             "folder": "\\steamapps\\common\\",
@@ -2893,6 +2893,15 @@
             "pattern": "com.epicgames.epicgameslauncher",
             "category": "Other",
             "name": "Epic Games"
+        },
+        {
+            "kind": "Process",
+            "pattern": "jantama_mahjongsoul",
+            "category": "Game",
+            "name": "雀魂麻将",
+            "names": {
+                "en": "MahjongSoul"
+            }
         }
     ]
 }
