@@ -20,7 +20,7 @@ tools/win-vm/win-vm.sh down     # 用完关机，磁盘保留
 tools/win-vm/win-vm.sh          # 列出全部命令
 ```
 
-第一次 `run`（或 `up`）会下载并无人值守安装 Windows，实测约 70 分钟，其中下载 54 分钟；之后开机约 13 秒。
+第一次 `run`（或 `up`）会下载并无人值守安装 Windows，实测约 70 分钟：拉镜像 2 分钟，下载 Windows 54 分钟，无人值守安装 5.5 分钟，装机脚本 10.5 分钟（主要是在线装 OpenSSH Server）；之后开机约 13 秒。
 
 ### 连本机 Server、用测试账号登录
 
@@ -78,18 +78,25 @@ $W gui 脚本.ps1 名字=值     # 在桌面会话里执行任意 PowerShell（�
 | `windows` / `screen` | 各约 4 秒 |
 | 关机 | 5 秒 |
 
+资源：QEMU 进程常驻 4.2 GB（分配多少占多少），空闲时 CPU 约 5%，虚拟机内部用约 2 GB。
+
+对照：本机无头 Chrome 开模拟页，从起 Vite 到读 DOM 加截图合计不到 1 秒。
+
 ## 为什么这样做
 
 - **在桌面会话里启动**：SSH 进去的进程在会话 0，开不出窗口也截不了图。虚拟机自动登录，脚本用一个「仅在用户登录时运行」的计划任务把命令放进桌面会话执行；任务外面套 `conhost --headless`，否则每次都会弹一下终端窗口，客户端会把它当成一次应用切换。
-- **开着 UAC**：dockur 装出来的系统关了 UAC，所有程序都是管理员权限。WebView2 Runtime 150 起在管理员权限的进程里不再读 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`（也不读 HKCU 策略），调试端口开不出来；而且真实用户也是普通权限运行。装机脚本把 UAC 开回来。只有 `HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments` 在管理员权限下仍然有效，备用。
+- **开着 UAC**：dockur 装出来的系统关了 UAC，所有程序都是管理员权限。WebView2 Runtime 150 起在管理员权限的进程里不再读 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`（也不读 HKCU 策略），调试端口开不出来；而且真实用户也是普通权限运行。装机脚本把 UAC 开回来。只有 `HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments` 在管理员权限下仍然有效（值名 `DeskPal.exe`），备用；GitHub 的 `windows-latest` runner 也是管理员权限，将来在 CI 里连调试端口要用这种。
 - **Release 构建也能连**：`AreDevToolsEnabled = false` 只是关掉页面里的 F12 和右键「检查」，不影响调试端口。
-- **用 SSH 传文件，不用共享目录**：Windows 的 SMB 客户端会把目录列表缓存约 10 秒，刚发布的文件 `robocopy` 看不到，跑的还是上一版。只传变化的文件：重写过的文件第一次加载时系统要重新检查，全部重写会让下一次启动慢十几秒。
+- **用 SSH 传文件，不用共享目录**：Windows 的 SMB 客户端会把目录列表缓存约 10 秒，刚发布的文件 `robocopy` 看不到，跑的还是上一版。只传变化的文件：重写过的文件第一次加载时系统要重新检查，全部重写会让下一次启动慢十几秒，给目录加 Defender 排除没有改善。
 - **硬件时钟按 UTC**：否则每次冷启动后系统时间偏一个时区，客户端显示的「已持续 12 分钟」会变成「已持续 8 小时」。
 
 ## 注意
 
 - 系统是 Windows 11 Enterprise 评估版，90 天有效，只用于测试。到期后删掉 `~/vm/deskpal-win/storage/` 重装，不要用激活工具。
-- 虚拟机的显示没有显卡加速：窗口圆角和阴影显示不出来，这两项仍要在真机上看。锁屏、媒体播放的采集没有验证过。
+- 虚拟机的显示没有显卡加速：窗口圆角和阴影显示不出来，这两项仍要在真机上看。锁屏、媒体播放的采集，安装包和更新流程，溢出区里的托盘图标没有验证过。
 - 客户端每次请求 `favicon.ico` 会得到「文件不存在」，`headless-browser` 会把它列为页面报错；不是真问题，用 `--fail-on-error` 时要知道这一条。
 - 同一时间只跑一个测试；本机内存紧张时先关掉别的大程序。跑完 `down`，不要让它常驻。
 - 改了 `oem/` 或 `compose.yaml` 后运行 `win-vm.sh init` 同步到虚拟机目录；`oem/` 只在安装时执行一次，已装好的系统要手动在里面补做。
+- 装机脚本里开 UAC、硬件时钟按 UTC、完成标记后重启这三步，是在已装好的系统上手动补做验证的，没有从零重装跑过；下次重装时留意。
+- 改脚本时：PowerShell 经 SSH 执行，原生命令的错误输出被 `2>&1` 重定向后会让整条命令以 1 退出（例如 `schtasks /create` 的时间警告），要显式 `exit $LASTEXITCODE`。手动连虚拟机的 SSH 要带 `-F /dev/null -o IdentityAgent=none -o IdentitiesOnly=yes`，否则本机的 SSH 代理会先拿自己的密钥去试，有的代理还会弹批准。
+- Windows 自带的 OpenSSH 防火墙规则只对专用网络生效，虚拟机的网络是公用，装机脚本另加了一条对所有网络生效的规则。
