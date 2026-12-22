@@ -8,7 +8,7 @@
 
 services:
   server:
-    image: ghcr.io/hulushilei/deskpal-server:latest
+    image: registry.hafuhafu.cn:36443/hulushilei/deskpal-server:latest
     pull_policy: always
     restart: unless-stopped
     environment:

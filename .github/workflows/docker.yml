@@ -1,7 +1,8 @@
 name: 构建并推送镜像
 
 # 默认分支推送生成 latest；v* 标签同时生成版本镜像。
-# 目标仓库：ghcr.io/<owner>/deskpal-server。
+# 目标仓库：自有镜像仓库 registry.hafuhafu.cn:36443/<owner>/<仓库名>-server。
+# 需要 secret REGISTRY_PASSWORD（镜像仓库账号 ci 的密码）。
 # latest 推送成功后，POST GitHub secret PORTAINER_WEBHOOK_URL，让 Portainer 拉取并重建容器。
 # 先跑测试，通过了才构建镜像：stack 用的是 latest，测试没过的提交不能变成 latest，更不能部署。
 # 测试在这里单独跑一遍，不等 ci.yml：那边要等客户端和 macOS 任务，macOS runner 排不上时会拖住甚至挡住部署。
@@ -16,6 +17,9 @@ on:
 concurrency:
   group: docker-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  REGISTRY: registry.hafuhafu.cn:36443
 
 jobs:
   test:
@@ -38,30 +42,34 @@ jobs:
     permissions:
       id-token: write
       contents: read
-      packages: write
 
     steps:
       - uses: actions/checkout@v7
+      # 往家里传镜像是跨境链路，默认的 cubic 丢包后只剩几十 KB/s、会卡到超时；BBR 稳定在 MB/s。要在 buildx 之前设，它的容器才会沿用。
+      - name: 上传改用 BBR
+        run: |
+          sudo modprobe tcp_bbr
+          sudo sysctl -w net.core.default_qdisc=fq net.ipv4.tcp_congestion_control=bbr
 
       - uses: docker/setup-buildx-action@v4
 
-      - name: 登录 GHCR
+      - name: 登录镜像仓库
         uses: docker/login-action@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
+          registry: ${{ env.REGISTRY }}
+          username: ci
+          password: ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: 镜像名
         id: image
         shell: bash
-        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}-server" >> "$GITHUB_OUTPUT"
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}-server" >> "$GITHUB_OUTPUT"
 
       - name: 生成标签
         id: meta
         uses: docker/metadata-action@v6
         with:
-          # v6 不再补 ghcr.io，也不再把仓库名改成小写。不写全会推到 Docker Hub。
+          # v6 不会补仓库地址，也不把仓库名改成小写。不写全会推到 Docker Hub。
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}

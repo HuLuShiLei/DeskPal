@@ -453,7 +453,7 @@ Linux 上从浏览器外面读不到可靠的网址，所以网站由 DeskPal �
 
 | 环节 | 做法 |
 |---|---|
-| Server 镜像 | `.github/workflows/docker.yml`：推送默认分支或 `v*` 标签时先跑一遍测试，通过后用 `deploy/Dockerfile.server` 构建，推到 `ghcr.io/hulushilei/deskpal-server`。测试没过就不构建、不部署。同一分支的运行排队执行，连续推送时排队的只保留最新一次 |
+| Server 镜像 | `.github/workflows/docker.yml`：推送默认分支或 `v*` 标签时先跑一遍测试，通过后用 `deploy/Dockerfile.server` 构建，推到自建镜像仓库 `registry.hafuhafu.cn:36443/hulushilei/deskpal-server`。测试没过就不构建、不部署。同一分支的运行排队执行，连续推送时排队的只保留最新一次 |
 | Server 运行 | Portainer Stack（`deploy/stack.yml`），在 192.168.66.5 上发布 18820 端口；`Jwt__Key` 来自 Stack 环境变量 `DESKPAL_JWT_KEY`，`Rules__MaintainerToken` 来自可选的 `DESKPAL_MAINTAINER_TOKEN`；`Auth__RequireSignupInvite`、`Auth__AdminUserNames__0` 来自可选的 `DESKPAL_REQUIRE_SIGNUP_INVITE`、`DESKPAL_ADMIN_USER`（多个用户名用逗号分隔） |
 | 规则库候选 | `.github/workflows/rule-candidates.yml`：每天北京时间 9:17 和手动运行，用 secret `DESKPAL_MAINTAINER_TOKEN` 请求 `/api/rules/candidates`，`.github/scripts/merge-rule-candidates.mjs` 合并进 `builtin-rules.json`，校验后开 PR（分支 `rules/candidates`） |
 | 自动更新 | main 上的镜像同时推 `latest` 和 `sha-<提交号>`。GitHub Actions POST `PORTAINER_WEBHOOK_URL?tag=sha-<提交号>`，再等到 `/health` 的 `revision` 等于该提交号。Traefik 只在 36443 上公开 webhook token 路径 |

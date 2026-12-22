@@ -1,6 +1,6 @@
 # 部署 DeskPal Server
 
-镜像由 GitHub Actions（`.github/workflows/docker.yml`）在推送默认分支时先跑测试、通过后构建，推到 `ghcr.io/hulushilei/deskpal-server:latest`。HTTPS 由已有的 Traefik 终结，DeskPal 容器只提供 HTTP。
+镜像由 GitHub Actions（`.github/workflows/docker.yml`）在推送默认分支时先跑测试、通过后构建，推到 `registry.hafuhafu.cn:36443/hulushilei/deskpal-server:latest`。HTTPS 由已有的 Traefik 终结，DeskPal 容器只提供 HTTP。
 
 ## 1. Portainer Stack
 
@@ -9,7 +9,7 @@
 3. 可选：添加 `DESKPAL_MAINTAINER_TOKEN`（同样用 `openssl rand -base64 48` 生成），见第 5 节“内置规则库候选”。不添加时不影响使用，只是不会自动生成规则库候选 PR。
 4. 部署后在内网验证：`curl http://192.168.66.5:18820/health` 返回 `{"status":"ok","revision":"..."}`。`revision` 是构建该镜像的 Git 提交号；本地 `dotnet run` 时为空。
 
-如果仓库是私有的，GHCR 镜像也是私有的，需要在 Portainer 的 Registries 里添加 `ghcr.io`（用户名 + 有 `read:packages` 权限的 token）。
+镜像仓库是自建的，不能匿名拉取：Portainer 的 Registries 里已有 `registry.hafuhafu.cn:36443` 的只读账号；Actions 推送用仓库 secret `REGISTRY_PASSWORD`。没有这个仓库账号时，用 `docker build -f deploy/Dockerfile.server -t deskpal-server .` 在本机构建，再把 `stack.yml` 的 `image` 换成本机镜像、去掉 `pull_policy`。
 
 ## 2. Traefik
 
